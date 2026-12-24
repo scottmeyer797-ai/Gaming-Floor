@@ -135,6 +135,8 @@ export class Rig {
     const stride = 0.17 + speed * 0.055 + run * 0.16, dur = clamp(0.25 - speed * 0.016, 0.15, 0.25) * (P.quick || 1);
     let worst = -1, far = stride * kl * (P.quick ? 0.6 : 1);
     this.feet.forEach((f, i) => {
+      if (Math.hypot(want[i].w.x - f.p.x, want[i].w.z - f.p.z) > 1.25 * kl) { f.p.copy(want[i].w); f.yaw = want[i].yaw; f.t = 1; f.lift = 0; }   // left behind: catch up at once
+      if (want[i].o[1] > 0.03) { f.p.lerp(want[i].w, 1 - Math.exp(-34 * dt)); f.p.y = 0; f.yaw = want[i].yaw; f.t = 1; f.lift = 0; return; }                            // a lifted (kicking) foot follows the pose
       if (f.t < 1) return; const other = this.feet[1 - i]; if (other.t < (run > 0.3 ? 0.62 : 0.86)) return;
       t3.copy(want[i].w).addScaledVector(this.vel, dur * 0.35); const e = Math.hypot(t3.x - f.p.x, t3.z - f.p.z) + Math.abs(Math.atan2(Math.sin(want[i].yaw - f.yaw), Math.cos(want[i].yaw - f.yaw))) * 0.22;
       if (e > far) { far = e; worst = i; }
@@ -178,7 +180,7 @@ export class Rig {
 
   // ---- hair, scarf, coat: each bone chases its resting direction with a little delay
   initSprings(chains) {
-    const kind = { hair: { stiff: 34, drag: 0.30, fall: 0.6, wind: 0.5 }, cloth: { stiff: 11, drag: 0.20, fall: 4.2, wind: 0.8 }, ribbon: { stiff: 5.5, drag: 0.13, fall: 2.6, wind: 2.6 }, tail: { stiff: 10, drag: 0.16, fall: 4.5, wind: 1.1 } };
+    const kind = { hair: { stiff: 34, drag: 0.30, fall: 0.6, wind: 0.5 }, cloth: { stiff: 13, drag: 0.24, fall: 4.6, wind: 0.8, most: 0.95 }, ribbon: { stiff: 5.5, drag: 0.13, fall: 2.6, wind: 2.6 }, tail: { stiff: 10, drag: 0.16, fall: 4.5, wind: 1.1 } };
     this.chains = chains.map(c => {
       const k = { ...kind[c.kind || 'hair'], ...c }; const links = c.bones.map((id, i) => {
         const end = i + 1 < c.bones.length ? this.bind[c.bones[i + 1]] : V(...c.end), rest = V().subVectors(end, this.bind[id]);
@@ -200,7 +202,11 @@ export class Rig {
         l.cur.z += (l.cur.z - l.prev.z) * k + rest.z / l.len * c.stiff * h * h * 1.6 + this.wind.z * c.wind * gust * h * h * 6;
         l.prev.copy(t2);
       }
-      const fix = () => { l.cur.sub(head).setLength(l.len).add(head); }; fix();
+      const fix = () => {
+        l.cur.sub(head).setLength(l.len);
+        if (c.most) { const a = t4.copy(rest).normalize(), k = l.cur.dot(a) / l.len, m = Math.cos(c.most); if (k < m) { l.cur.addScaledVector(a, -k * l.len); const s = l.cur.length() || 1; l.cur.multiplyScalar(Math.sin(c.most) * l.len / s).addScaledVector(a, m * l.len); } }   // cloth only lifts so far
+        l.cur.add(head);
+      }; fix();
       if (c.kind !== 'hair') { for (const B of balls) if (B.for[c.kind]) { t3.subVectors(l.cur, B.w); const d = t3.length(), r = B.r + 0.02; if (d < r) l.cur.copy(B.w).addScaledVector(t3, r / (d || 1)); } if (l.cur.y < 0.03) l.cur.y = 0.03; fix(); }
       q1.setFromUnitVectors(t1.copy(l.rest).applyQuaternion(this.rot[p]).normalize(), t3.subVectors(l.cur, head).normalize());
       this.rot[l.id].copy(q1).multiply(this.rot[p]);
@@ -211,7 +217,7 @@ export class Rig {
     const b = this.b, B = this.B, k = B.thick || 1, L = [], leg = { cloth: 1, ribbon: 1, tail: 1 }, back = { ribbon: 1, tail: 1, cloth: 0 };
     for (const s of ['L', 'R']) {
       const d = V().subVectors(this.bind[b('shin' + s)], this.bind[b('thigh' + s)]), c = V().subVectors(this.bind[b('foot' + s)], this.bind[b('shin' + s)]);
-      for (const t of [0.15, 0.4, 0.65, 0.9]) L.push({ b: b('thigh' + s), o: d.clone().multiplyScalar(t), r: (0.108 - t * 0.02) * k, for: leg }); for (const t of [0.2, 0.5]) L.push({ b: b('shin' + s), o: c.clone().multiplyScalar(t), r: 0.08 * k, for: leg });
+      for (const t of [0.15, 0.4, 0.65, 0.9]) L.push({ b: b('thigh' + s), o: d.clone().multiplyScalar(t), r: (0.120 - t * 0.022) * k, for: leg }); for (const t of [0.2, 0.5]) L.push({ b: b('shin' + s), o: c.clone().multiplyScalar(t), r: 0.08 * k, for: leg });
     }
     L.push({ b: 0, o: V(0, 0, 0), r: 0.15 * k, for: leg }, { b: b('spine'), o: V(0, 0.05, 0), r: 0.125 * k, for: back }, { b: b('chest'), o: V(0, 0.08, -0.01), r: 0.14 * k, for: back }, { b: b('chest'), o: V(0.07 * k, 0.12, -0.03), r: 0.12 * k, for: back }, { b: b('chest'), o: V(-0.07 * k, 0.12, -0.03), r: 0.12 * k, for: back });
     return L.map(x => ({ ...x, w: V() }));

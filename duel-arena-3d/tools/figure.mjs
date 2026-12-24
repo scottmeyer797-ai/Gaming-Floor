@@ -12,7 +12,7 @@ export class Figure {
     const arm = [B.shoulder, B.y.shoulder, -0.008], elbow = add(arm, dir, B.upper), wrist = add(elbow, norm([dir[0], dir[1], 0.10]), B.fore);
     const fdir = norm(sub(wrist, elbow)), grip = add(wrist, fdir, 0.075 * B.hand);
     const thigh = [B.hipW, hip - 0.03, 0], knee = [B.hipW + 0.012, B.y.knee, 0.012], ankle = [B.hipW + 0.016, B.y.ankle, -0.012], toe = [B.hipW + 0.02, 0.028, 0.105 * B.foot];
-    this.J = { hips: [0, hip, 0], spine: [0, spine, 0.002], chest: [0, chest, 0], neck: [0, neck, -0.012], head: [0, head, 0.004], arm, elbow, wrist, grip, thigh, knee, ankle, toe, dir, fdir };
+    this.J = { hips: [0, hip, 0], spine: [0, spine, 0.002], chest: [0, chest, 0], neck: [0, neck, B.neckZ ?? -0.012], head: [0, head, B.headZ ?? 0.004], arm, elbow, wrist, grip, thigh, knee, ankle, toe, dir, fdir };
     const J = this.J, b = (n, p, q) => this.bone(n, p, q);
     b('hips', null, J.hips); b('spine', 'hips', J.spine); b('chest', 'spine', J.chest); b('neck', 'chest', J.neck); b('head', 'neck', J.head);
     for (const [s, f] of [['L', p => p], ['R', mx]]) {
@@ -43,7 +43,8 @@ export class Figure {
       const s = p[0] >= 0 ? 'L' : 'R', q = [Math.abs(p[0]), p[1], p[2]];
       if (o.arms !== false) {
         const v = sub(q, J.arm), t = dot(v, J.dir), rad = len(sub(v, J.dir.map(k => k * t)));
-        const near = 1 - sst(armR * 0.62, armR, rad), on = sst(-0.045, 0.05, t) * (t > B.upper * 0.5 ? 1 : near);
+        const w = sub(q, J.elbow), tf = clamp(dot(w, J.fdir), 0, 0.5), radF = len(sub(w, J.fdir.map(k => k * tf)));
+        const near = 1 - sst(armR * 0.62, armR, t > B.upper ? radF : Math.min(rad, tf > 0 ? radF : 9)), on = sst(-0.045, 0.05, t) * near;
         const cl = sst(0.05, B.shoulder * 0.9, q[0]) * sst(B.y.shoulder - 0.16, B.y.shoulder - 0.03, q[1]) * (1 - sst(B.y.neck - 0.01, B.y.neck + 0.03, q[1])) * 0.75;
         if (cl > 0) { const k = cl * (1 - on); for (const [b, w] of r) r.set(b, w * (1 - k)); r.set(id['clav' + s], k * (1 - 0)); }
         if (on > 0) {

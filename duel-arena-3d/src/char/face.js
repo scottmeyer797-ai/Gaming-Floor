@@ -15,6 +15,7 @@ const EXPR = {
 };
 
 export function paintFace(s) {
+  if (s.hidden) { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; }   // helmets hide the face
   const cv = document.createElement('canvas'); cv.width = CELL * 4; cv.height = CELL * 2;
   const c = cv.getContext('2d');
   LOOKS.forEach((name, i) => {
@@ -89,4 +90,11 @@ function mouth(c, s, e) {
 
 export const FACES = {
   ren:    { eyeW: 0.106, eyeH: 0.082, iris: 0.062, eyeY: 0.552, browY: 0.708, browW: 0.026, mouthY: 0.27, skin: '#ffdcc2', line: '#8c4238', brow: '#1d2338', eye: '#f2a21e', eyeDark: '#7a2d12', eyeLight: '#ffe27a', lash: '#171424' },
+  sylwen: { eyeW: 0.108, eyeH: 0.100, iris: 0.066, irisTall: 1.28, eyeY: 0.548, slant: 0.16, lashes: true, lashW: 0.026, browY: 0.735, browW: 0.012, browL: 0.088, mouthY: 0.275, mouthW: 0.036, blushA: 0.36, skin: '#ffe7d8', line: '#a04a4c', brow: '#9a9cc8', eye: '#22b07e', eyeDark: '#0b4a45', eyeLight: '#a8ffd2', lash: '#2a2440' },
+  alden:  { eyeW: 0.094, eyeH: 0.058, iris: 0.045, eyeY: 0.555, slant: 0.02, browY: 0.700, browW: 0.034, browTilt: 0.10, mouthY: 0.265, blushA: 0.08, scar: '#b46a62', skin: '#f3c7a6', line: '#8a5046', brow: '#a9aec0', eye: '#5f8f86', eyeDark: '#28413f', eyeLight: '#c5e6d4', lash: '#2b2430',
+    paint(c) { c.strokeStyle = '#c98f7c'; c.lineWidth = 0.006; c.globalAlpha = 0.8; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0.5 + s * 0.085, 0.36); c.quadraticCurveTo(0.5 + s * 0.12, 0.31, 0.5 + s * 0.118, 0.265); c.stroke(); c.beginPath(); c.moveTo(0.5 + s * 0.29, 0.575); c.lineTo(0.5 + s * 0.325, 0.590); c.moveTo(0.5 + s * 0.29, 0.555); c.lineTo(0.5 + s * 0.325, 0.550); c.stroke(); } c.globalAlpha = 1; } },
+  borin:  { eyeW: 0.086, eyeH: 0.062, iris: 0.047, eyeY: 0.560, eyeX: 0.165, slant: 0.02, browY: 0.68, browW: 0.0, browL: 0.01, mouthY: 0.245, blushA: 0.42, skin: '#f6c09c', line: '#8f4236', brow: '#a8431f', eye: '#3f9fdc', eyeDark: '#173f70', eyeLight: '#b7ecff', lash: '#3a1a1c' },
+  garrok: { eyeW: 0.086, eyeH: 0.046, iris: 0.034, eyeY: 0.548, eyeX: 0.172, slant: 0.20, slit: true, lashW: 0.030, browY: 0.640, browW: 0.030, browL: 0.115, browTilt: 0.16, mouthY: 0.262, mouthW: 0.128, blushA: 0, skin: '#86b560', line: '#2c4a34', brow: '#2a3a2a', eye: '#ffd23a', eyeDark: '#8a4a10', eyeLight: '#fff2a0', lash: '#16201a', white: '#f4f0d0',
+    paint(c) { for (const s of [-1, 1]) { const g = c.createRadialGradient(0.5 + s * 0.165, 0.55, 0.02, 0.5 + s * 0.165, 0.55, 0.15); g.addColorStop(0, 'rgba(28,48,40,.85)'); g.addColorStop(1, 'rgba(28,48,40,0)'); c.fillStyle = g; c.fillRect(0, 0.3, 1, 0.5); } c.fillStyle = '#b8323a'; c.globalAlpha = 0.92; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(0.5 + s * 0.07, 0.50); c.lineTo(0.5 + s * 0.30, 0.475); c.lineTo(0.5 + s * 0.26, 0.445); c.lineTo(0.5 + s * 0.09, 0.465); c.closePath(); c.fill(); c.beginPath(); c.moveTo(0.5 + s * 0.10, 0.44); c.lineTo(0.5 + s * 0.25, 0.415); c.lineTo(0.5 + s * 0.20, 0.390); c.lineTo(0.5 + s * 0.12, 0.410); c.closePath(); c.fill(); } c.beginPath(); c.moveTo(0.475, 0.92); c.lineTo(0.525, 0.92); c.lineTo(0.508, 0.72); c.lineTo(0.492, 0.72); c.closePath(); c.fill(); c.globalAlpha = 1; } },
+  herald: { hidden: true, skin: '#2a2036', line: '#120c1c', brow: '#120c1c', eye: '#ff5a3a', eyeDark: '#7a1010', eyeLight: '#ffd0a0' },
 };

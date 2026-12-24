@@ -94,8 +94,9 @@ void main(){
   } else if (hair) {                                         // the shining ring on anime hair
     vec3 D = normalize(uHeadInv * (vW - uHeadPos)); vec3 S = normalize(uHeadInv * normalize(uSun * .5 + V * .8 + vec3(0., .75, 0.)));
     float r = dot(D, S) + (vInfo.z - .5) * .07 + abs(vInfo.y - .5) * .02;
-    float band = smoothstep(.855, .87, r) * (1. - smoothstep(.915, .93, r));
-    col = mix(col, mix(base, vec3(1.), .55) * uKey, band * gloss * (.35 + .65 * lit));
+    float saw = abs(fract(vInfo.z * 7. + vInfo.y) - .5) * .05;                       // jagged edge, a little different on every lock
+    float band = smoothstep(.862 + saw, .872 + saw, r) * (1. - smoothstep(.905, .918, r));
+    col = mix(col, C.rgb * uKey, band * gloss * (.25 + .75 * lit));
   } else if (gloss > .01) {
     float s = pow(max(dot(N, H), 0.), 26.); col += smoothstep(.45, .6, s) * gloss * lit * .55;
   }
@@ -103,7 +104,7 @@ void main(){
   float side = N.x;
   float rw = smoothstep(.60, .70, fr) * smoothstep(-.05, -.45, side), re = smoothstep(.66, .74, fr) * smoothstep(.0, .5, side);
   col = mix(col, uRimWest * 1.15 + base * .25, rw * rimK * .85 * (1. - ink)); col = mix(col, uRimEast * 1.2, re * rimK * .6 * (.35 + .65 * sun) * (1. - ink));
-  col += C.rgb * uGlow * (1. + .25 * sin(uTime * 5. + vBind.y * 9.));
+  if (!hair) col += C.rgb * uGlow * (1. + .25 * sin(uTime * 5. + vBind.y * 9.));
   col = mix(col, uAura.rgb, uAura.a * (smoothstep(.45, .8, fr) * .9 + .10));
   col = airTint(col, vW, cameraPosition, .012);
   col = mix(col, uFlash, step(.001, uFlash.r + uFlash.g + uFlash.b));
