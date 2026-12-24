@@ -1,0 +1,3 @@
+// Fonts travel inside the file (all under the SIL Open Font License). Made by tools/fonts.mjs.
+import reggae from '../assets/fonts/reggae.woff2'; import brush from '../assets/fonts/brush.woff2'; import s500 from '../assets/fonts/saira500.woff2'; import s700 from '../assets/fonts/saira700.woff2'; import s800 from '../assets/fonts/saira800.woff2';
+export const loadFonts = () => Promise.all([['Reggae', reggae], ['Brush', brush], ['Saira', s500, 500], ['Saira', s700, 700], ['Saira', s800, 800]].map(async ([name, url, w]) => { try { const f = new FontFace(name, `url(${url})`, { weight: String(w || 400) }); await f.load(); document.fonts.add(f); } catch (e) { console.warn('font', name, e.message); } }));

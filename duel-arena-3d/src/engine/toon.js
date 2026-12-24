@@ -57,6 +57,10 @@ uniform float uTime, uGlow, uFade; uniform mat3 uHeadInv; uniform vec4 uAura;
 flat varying float vMat; varying vec3 vN, vW, vInfo, vBind;
 ${SHADOW_GLSL}
 ${FOG_GLSL}
+#ifdef ENV
+float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+#endif
 void main(){
   ivec2 m = ivec2(int(vMat + .5), 0);
   vec4 A = texelFetch(uPal, m, 0), B = texelFetch(uPal, m + ivec2(0,1), 0), C = texelFetch(uPal, m + ivec2(0,2), 0);
@@ -66,6 +70,16 @@ void main(){
   vec3 base = A.rgb, shade = B.rgb; float gloss = A.a, rimK = B.a;
   bool hair = kind > 1.5 && kind < 2.5, metal = kind > .5 && kind < 1.5, skin = kind > 2.5;
   float ink = 0.;
+#ifdef ENV
+  skin = false; metal = kind > .5 && kind < 1.5; float px = length(fwidth(vW));
+  if (kind > 3.5) {                                          // painted stone: flat brush patches, strokes, chipped joints
+    bool side_ = abs(N.y) < .62; float far = smoothstep(.10, .02, px);
+    float big = noise3(vW * .85), str = noise3(side_ ? vec3(vW.x * 1.3, vW.y * 8., vW.z * 1.3) : vec3(vW.x * 1.6, 0., vW.z * 7.));
+    float tone = 1. + .075 * (smoothstep(.54, .57, big) - smoothstep(.45, .42, big)) + .05 * (smoothstep(.62, .66, str) - smoothstep(.36, .32, str)) * far;
+    if (kind < 4.5 && side_) { float sx = atan(vW.z, vW.x) * length(vW.xz), row = floor(vW.y / .46), u = sx / 1.05 + .5 * mod(row, 2.) + .13 * hash3(vec3(row)), id = floor(u); float dx = min(fract(u), 1. - fract(u)) * 1.05, dy = min(fract(vW.y / .46), 1. - fract(vW.y / .46)) * .46, d = min(dx, dy) - .010 * noise3(vW * 9.); float h = hash3(vec3(id, row, 3.)); tone *= .95 + .10 * h; float ln = (1. - smoothstep(.006, .010 + px, d)) * min(1., .03 / max(px, .001)); base = mix(base, shade * .72, ln * .75); shade *= 1. - .28 * ln; }
+    base *= tone; shade *= mix(1., tone, .7);
+  }
+#endif
   if (skin && vInfo.y > .5) {                               // painted face, projected from the front
     vec2 q = (vBind.xy - uFaceBox.xy) / uFaceBox.zw;
     if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
@@ -109,7 +123,9 @@ void main(){
   col = airTint(col, vW, cameraPosition, .012);
   col = mix(col, uFlash, step(.001, uFlash.r + uFlash.g + uFlash.b));
   if (uFade < 1. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > uFade) discard;
-  gl_FragColor = vec4(col, 1.);
+  float shine = hair ? 0. : max(C.r, max(C.g, C.b)) * 1.1 * uGlow; shine += uAura.a * .35 * smoothstep(.5, .85, fr);
+  if (metal) shine += smoothstep(.55, .9, pow(max(dot(N, H), 0.), 60.)) * gloss * lit * .45;
+  gl_FragColor = vec4(col, clamp(shine, 0., 1.));            // alpha = how much this pixel glows
 }`;
 const lineVert = /* glsl */`
 #include <common>
@@ -139,7 +155,7 @@ ${FOG_GLSL}
 void main(){
   if (uFade < 1. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > uFade) discard;
   vec3 c = mix(vCol, uAura.rgb * 1.6, uAura.a); c = airTint(c, vW, cameraPosition, .012);
-  gl_FragColor = vec4(mix(c, uFlash * .0, step(.001, uFlash.r + uFlash.g + uFlash.b)), 1.); }`;
+  gl_FragColor = vec4(mix(c, uFlash * .0, step(.001, uFlash.r + uFlash.g + uFlash.b)), uAura.a * .5); }`;
 const depthVert = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
@@ -159,7 +175,7 @@ export function paletteTexture(list) {
   const w = 32, d = new Uint8Array(w * 3 * 4);
   list.forEach((p, i) => {
     d.set(hex(p.c, p.gloss || 0), i * 4); d.set(hex(p.s, p.rim ?? 0.8), (w + i) * 4);
-    const g = hex(p.glow || '#000000'); g[3] = ({ metal: 1, hair: 2, skin: 3 }[p.kind] || 0) * 40; d.set(g, (2 * w + i) * 4);
+    const g = hex(p.glow || '#000000'); g[3] = ({ metal: 1, hair: 2, skin: 3, brick: 4, stone: 5 }[p.kind] || 0) * 40; d.set(g, (2 * w + i) * 4);
   });
   const t = new THREE.DataTexture(d, w, 3); t.needsUpdate = true; return t;
 }
@@ -170,6 +186,6 @@ export function figureUniforms(pal, face) {   // one set per fighter, shared by 
     uFlash: { value: new THREE.Color(0, 0, 0) }, uAura: { value: new THREE.Vector4(1, 0.3, 0.1, 0) }, uGlow: { value: 1 }, uFade: { value: 1 },
   };
 }
-export const toonMaterial = (own, o = {}) => new THREE.ShaderMaterial({ vertexShader: toonVert, fragmentShader: toonFrag, uniforms: { ...world, ...own }, side: o.side ?? THREE.FrontSide });
+export const toonMaterial = (own, o = {}) => new THREE.ShaderMaterial({ vertexShader: toonVert, fragmentShader: toonFrag, uniforms: { ...world, ...own }, side: o.side ?? THREE.FrontSide, defines: o.env ? { ENV: 1 } : {} });
 export const lineMaterial = (own, width = 2.4) => new THREE.ShaderMaterial({ vertexShader: lineVert, fragmentShader: lineFrag, uniforms: { ...world, ...own, uWidth: { value: width } }, side: THREE.BackSide });
 export const depthMaterial = () => new THREE.ShaderMaterial({ vertexShader: depthVert, fragmentShader: 'void main(){ gl_FragColor = vec4(1.); }', side: THREE.DoubleSide, colorWrite: false });

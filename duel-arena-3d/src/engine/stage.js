@@ -1,0 +1,93 @@
+// Draws a frame: sun shadows, the scene, then glow, speed lines and colour treatment. Also lowers quality when the PC is struggling.
+// The scene's alpha channel is not transparency: it says how much a pixel glows.
+import * as THREE from 'three';
+import { world, depthMaterial } from './toon.js';
+const quadVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+const pass = (frag, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader: quadVert, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, ...o });
+const TIERS = [                                             // best first
+  { scale: 1.5, msaa: 4, shadow: 2048 }, { scale: 1.25, msaa: 4, shadow: 2048 }, { scale: 1, msaa: 4, shadow: 2048 }, { scale: 1, msaa: 2, shadow: 1024 },
+  { scale: 0.82, msaa: 2, shadow: 1024 }, { scale: 0.68, msaa: 0, shadow: 1024 }, { scale: 0.55, msaa: 0, shadow: 512 },
+];
+
+export class Stage {
+  constructor(canvas, o = {}) {
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.keep });
+    r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.setClearColor(0, 0); r.info.autoReset = false;
+    this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.camera = new THREE.PerspectiveCamera(50, 1, 0.06, 400);
+    this.sunCam = new THREE.OrthographicCamera(-13.5, 13.5, 13.5, -13.5, 1, 60); this.sunCam.layers.set(1); this.sunCam.position.copy(world.uSun.value).multiplyScalar(30); this.sunCam.lookAt(0, 0, 0); this.sunCam.updateMatrixWorld(true);
+    this.depthMat = depthMaterial(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad); this.quadCam = new THREE.Camera();
+    this.tier = o.tier ?? 0; this.auto = o.auto ?? true; this.slow = 0; this.times = [];
+    this.fx = {                                               // everything a fight can do to the whole picture
+      tScene: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uTime: world.uTime, uBloom: { value: 1 }, uSpeed: { value: 0 }, uFocus: { value: new THREE.Vector2(0.5, 0.5) }, uSpeedInk: { value: new THREE.Color(1, 1, 1) },
+      uVignette: { value: 0.32 }, uVigCol: { value: new THREE.Color(0.10, 0.03, 0.10) }, uSat: { value: 1 }, uTint: { value: new THREE.Vector4(1, 0.1, 0.1, 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
+      uImpact: { value: 0 }, uImpactCol: { value: new THREE.Color(0.86, 0.07, 0.14) }, uZoom: { value: 0 }, uBlack: { value: 0 }, uBars: { value: 0 },
+    };
+    this.brightMat = pass(`varying vec2 vUv; uniform sampler2D t; void main(){ vec4 c = texture2D(t, vUv); gl_FragColor = vec4(c.rgb * c.a, 1.); }`, { t: { value: null } });
+    this.downMat = pass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; void main(){ vec4 s = texture2D(t, vUv) * 4.; s += texture2D(t, vUv + px) + texture2D(t, vUv - px) + texture2D(t, vUv + vec2(px.x, -px.y)) + texture2D(t, vUv + vec2(-px.x, px.y)); gl_FragColor = s / 8.; }`, { t: { value: null }, px: { value: new THREE.Vector2() } });
+    this.upMat = pass(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float k; void main(){ vec4 s = texture2D(t, vUv + vec2(px.x * 2., 0.)) + texture2D(t, vUv - vec2(px.x * 2., 0.)) + texture2D(t, vUv + vec2(0., px.y * 2.)) + texture2D(t, vUv - vec2(0., px.y * 2.));
+      s += 2. * (texture2D(t, vUv + px) + texture2D(t, vUv - px) + texture2D(t, vUv + vec2(px.x, -px.y)) + texture2D(t, vUv + vec2(-px.x, px.y))); gl_FragColor = s / 12. * k; }`, { t: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 1 } }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
+    this.finalMat = pass(FINAL, this.fx);
+    this.resize(o.w || innerWidth, o.h || innerHeight);
+  }
+  dispose() { this.r.dispose(); }
+  get quality() { return TIERS[this.tier]; }
+  setTier(n) { n = Math.max(0, Math.min(TIERS.length - 1, n)); if (n === this.tier) return; this.tier = n; this.resize(this.w, this.h); }
+  resize(w, h) {
+    this.w = w; this.h = h; const q = this.quality, k = q.scale < 1 ? q.scale : Math.min(window.devicePixelRatio || 1, q.scale);
+    this.r.setPixelRatio(1); const W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)); this.r.setSize(W, H, false); this.W = W; this.H = H;
+    this.r.domElement.style.width = w + 'px'; this.r.domElement.style.height = h + 'px';
+    this.main?.dispose(); this.main = new THREE.WebGLRenderTarget(W, H, { samples: q.msaa, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    this.chain?.forEach(t => t.dispose()); this.chain = [2, 4, 8, 16, 32].map(d => new THREE.WebGLRenderTarget(Math.max(2, W / d | 0), Math.max(2, H / d | 0), { type: THREE.HalfFloatType, depthBuffer: false }));
+    if (this.shadowSize !== q.shadow) {
+      this.sunRT?.dispose(); const d = new THREE.DepthTexture(q.shadow, q.shadow); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+      this.sunRT = new THREE.WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: d }); this.shadowSize = q.shadow; world.uShadowMap.value = d; world.uShadowTexel.value = 1 / q.shadow;
+    }
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); world.uRes.value.set(W, H); this.fx.uRes.value.set(W, H); this.fx.tScene.value = this.main.texture; this.fx.tBloom.value = this.chain[0].texture;
+  }
+  draw(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.quadScene, this.quadCam); }
+  render() {
+    const { r, scene, camera } = this; r.info.reset();
+    scene.updateMatrixWorld();
+    const auto = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
+    world.uShadowMatrix.value.multiplyMatrices(this.sunCam.projectionMatrix, this.sunCam.matrixWorldInverse); world.uShadowOn.value = 0;
+    scene.overrideMaterial = this.depthMat; r.setRenderTarget(this.sunRT); r.clear(); r.render(scene, this.sunCam); scene.overrideMaterial = null; world.uShadowOn.value = 1;
+    r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); scene.matrixWorldAutoUpdate = auto; this.polys = r.info.render.triangles;
+    const c = this.chain; this.brightMat.uniforms.t.value = this.main.texture; this.draw(this.brightMat, c[0]);
+    for (let i = 1; i < c.length; i++) { this.downMat.uniforms.t.value = c[i - 1].texture; this.downMat.uniforms.px.value.set(1 / c[i - 1].width, 1 / c[i - 1].height); this.draw(this.downMat, c[i]); }
+    for (let i = c.length - 1; i > 0; i--) { this.upMat.uniforms.t.value = c[i].texture; this.upMat.uniforms.px.value.set(0.5 / c[i].width, 0.5 / c[i].height); this.upMat.uniforms.k.value = 0.8; this.draw(this.upMat, c[i - 1]); }
+    this.draw(this.finalMat, null);
+  }
+  // call once per frame with the real time since the last one; steps quality down when frames stay slow
+  watch(ms) {
+    if (!this.auto || ms > 250) return; this.times.push(ms); if (this.times.length < 45) return;
+    const m = this.times.sort((a, b) => a - b)[22]; this.times = []; this.ms = m;
+    if (m > 21.5) { if (++this.slow >= 2 && this.tier < TIERS.length - 1) { this.setTier(this.tier + (m > 34 ? 2 : 1)); this.slow = 0; } } else this.slow = 0;
+  }
+}
+
+const FINAL = /* glsl */`
+varying vec2 vUv; uniform sampler2D tScene, tBloom; uniform vec2 uRes, uFocus; uniform float uTime, uBloom, uSpeed, uVignette, uSat, uImpact, uZoom, uBlack, uBars; uniform vec3 uVigCol, uSpeedInk, uImpactCol; uniform vec4 uTint, uFlash;
+float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+void main(){
+  vec2 uv = vUv, d = uv - uFocus; vec3 col;
+  if (uZoom > .001) { col = vec3(0.); float j = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))); for (int i = 0; i < 8; i++) col += texture2D(tScene, uv - d * uZoom * (float(i) + j) / 8.).rgb; col *= .125; }
+  else col = texture2D(tScene, uv).rgb;
+  col += texture2D(tBloom, uv).rgb * uBloom;
+  vec2 p = d * vec2(uRes.x / uRes.y, 1.); float r = length(p), a = atan(p.y, p.x) / 6.2831853 + .5;
+  if (uSpeed > .001) {                                       // manga speed lines, redrawn about twelve times a second
+    float f = floor(uTime * 14.), ink = 0.;
+    for (int k = 0; k < 2; k++) { float n = k == 0 ? 74. : 121., q = a * n + h1(f + float(k)) * n, id = mod(floor(q), n), s = h1(id * 1.7 + f * 3.1 + float(k) * 17.), w = abs(fract(q) - .5) * 2., st = mix(1.02, .42, uSpeed) + s * .42; float t = smoothstep(st, st + .55, r); ink = max(ink, step(.45, s) * smoothstep(t + .015, t - .015, w) * step(.001, t)); }
+    col = mix(col, uSpeedInk, ink * min(1., uSpeed * 1.4) * .92);
+  }
+  float l = dot(col, vec3(.30, .55, .15));
+  col = mix(vec3(l), col, uSat); col = mix(col, uTint.rgb * (l * 1.35 + .02), uTint.a);
+  float v = smoothstep(.38, 1.08, length((uv - .5) * vec2(1.25, 1.05)) * 1.25); col = mix(col, col * uVigCol, v * uVignette * 1.6);
+  if (uImpact > .001) {                                      // impact frame: two inks only
+    float t = l + (h1(floor(a * 190.)) - .5) * .10 * smoothstep(.1, .6, r); vec3 two = mix(vec3(.05, .01, .05), vec3(1.), smoothstep(.40, .43, t)); two = mix(two, uImpactCol, smoothstep(.17, .19, t) * (1. - smoothstep(.40, .43, t)));
+    col = mix(col, uImpact > 1.5 ? 1. - two : two, min(uImpact, 1.));
+  }
+  col = mix(col, uFlash.rgb, uFlash.a);
+  col *= step(uBars * .115, uv.y) * step(uv.y, 1. - uBars * .115); col *= 1. - uBlack;
+  col += (h1(dot(gl_FragCoord.xy, vec2(.137, .371)) + fract(uTime)) - .5) * .012;
+  gl_FragColor = vec4(col, 1.);
+}`;
