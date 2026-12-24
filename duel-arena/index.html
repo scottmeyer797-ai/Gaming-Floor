@@ -1,40 +1,177 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Duel Arena - step 1</title>
+<html><head><meta charset="utf-8"><title>Duel Arena - step 2</title>
 <style>html,body{margin:0;background:#111;color:#ccc;font-family:sans-serif;text-align:center}</style></head>
 <body><div id="g"></div>
 <script src="phaser.min.js"></script>
 <script>
-// Step 1: one small arena, you (WASD / arrows) and an NPC trainer. Placeholder art only.
-const W = 800, H = 600, WALL = 40, R = 16, SPEED = 200, NPC_SPEED = 90;
+// Step 2: one sword, three weak spots, mouse aim + key strike, telegraphed trainer swings you block. Placeholder art only.
+const W = 800, H = 600, WALL = 40, R = 26, SPEED = 200, NPC_SPEED = 90;
+const REACH = 105;        // sword range, centre to centre
+const WINDUP = 900;       // ms of warning before the trainer's swing lands
+const GUARD = 600;        // ms your block stays up; you cannot switch until it drops
+const SWING = 200;        // ms from your key press to your hit
+const COOLDOWN = 700;     // ms between your strikes
+const SPOTS = {           // fixed positions on screen, so left is always left
+  head:  {x: 0,     y: -R+7, name: 'HEAD',  key: 'E'},
+  left:  {x: -R+7,  y: 6,    name: 'LEFT',  key: 'Q'},
+  right: {x: R-7,   y: 6,    name: 'RIGHT', key: 'R'},
+};
+const IDS = Object.keys(SPOTS);
+const spotPos = (f, id) => ({x: f.x + SPOTS[id].x, y: f.y + SPOTS[id].y});
+
 class Arena extends Phaser.Scene {
   create() {
     this.add.rectangle(W/2, H/2, W, H, 0x555555);                       // outer wall
     this.add.rectangle(W/2, H/2, W-2*WALL, H-2*WALL, 0xc8b88a);         // sand floor
     this.player = this.add.circle(200, H/2, R, 0x3b82f6);               // you: blue
     this.npc = this.add.circle(600, H/2, R, 0xdc2626);                  // trainer: red
-    this.label = this.add.text(600, H/2-R-10, 'TRAINER', {fontSize:'12px', color:'#7a1010'}).setOrigin(0.5);
-    this.add.text(W/2, 10, 'Move: WASD or arrow keys', {fontSize:'14px', color:'#fff'}).setOrigin(0.5, 0);
-    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
+    this.gfx = this.add.graphics();
+    const txt = (s, size, color) => this.add.text(0, 0, s, {fontSize: size+'px', color, fontStyle: 'bold'}).setOrigin(0.5);
+    this.label = txt('TRAINER', 12, '#7a1010');
+    this.keyTags = {};
+    for (const id of IDS) this.keyTags[id] = txt(SPOTS[id].key, 11, '#000');
+    this.add.text(W/2, 6, 'Move: WASD / arrows    Aim: mouse    Strike: SPACE    Block: Q left, E head, R right',
+      {fontSize:'13px', color:'#fff'}).setOrigin(0.5, 0);
+    this.score = {landed: 0, stopped: 0, blocked: 0, taken: 0};
+    this.scoreText = this.add.text(W/2, H-20, '', {fontSize:'14px', color:'#fff'}).setOrigin(0.5);
+    this.message = txt('', 22, '#111').setPosition(W/2, WALL+22);
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,Q,E,R');
+    this.now = 0; this.msgUntil = 0;
+    this.aim = 'head';
+    this.strike = null; this.nextStrike = 0;                            // your swing
+    this.guard = null; this.guardUntil = 0;                             // your block
+    this.foe = {state: 'approach', until: 0, spot: null};               // trainer's swing
+    this.foeGuard = 'left'; this.foeGuardUntil = 1500;                  // trainer's block
     this.pickTarget();
     window.__game = this;  // for tests
   }
+
   update(_, ms) {
-    const dt = Math.min(ms, 50)/1000, k = this.keys;
+    const step = Math.min(ms, 50), dt = step/1000, k = this.keys;
+    this.now += step;
     let dx = (k.D.isDown||k.RIGHT.isDown) - (k.A.isDown||k.LEFT.isDown);
     let dy = (k.S.isDown||k.DOWN.isDown) - (k.W.isDown||k.UP.isDown);
     if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
     this.move(this.player, dx*SPEED*dt, dy*SPEED*dt);
-    // NPC trainer: walks to a random spot, then picks another
-    const t = this.target, n = this.npc, far = Phaser.Math.Distance.Between(n.x, n.y, t.x, t.y);
-    const step = Math.min(NPC_SPEED*dt, far);
-    if (far > 0) this.move(n, (t.x-n.x)/far*step, (t.y-n.y)/far*step);
-    if (far < 2) this.pickTarget();
-    this.label.setPosition(n.x, n.y-R-10);
-    // keep the two from overlapping: the player is pushed back, and the trainer too if the player is against a wall
+    this.updateTrainer(dt);
+    this.separate();
+    this.updatePlayer();
+    this.draw();
+  }
+
+  updatePlayer() {
+    const k = this.keys, p = this.input.activePointer;
+    // aim: the trainer's weak spot closest to the mouse
+    const d = id => { const s = spotPos(this.npc, id); return Math.hypot(p.worldX-s.x, p.worldY-s.y); };
+    this.aim = IDS.reduce((a, b) => d(b) < d(a) ? b : a);
+    // block
+    if (this.now >= this.guardUntil) this.guard = null;
+    for (const id of IDS) {
+      if (Phaser.Input.Keyboard.JustDown(k[SPOTS[id].key]) && !this.guard) {
+        this.guard = id; this.guardUntil = this.now + GUARD;
+      }
+    }
+    // strike
+    if (Phaser.Input.Keyboard.JustDown(k.SPACE) && this.now >= this.nextStrike) {
+      this.strike = {spot: this.aim, start: this.now, done: false};
+      this.nextStrike = this.now + COOLDOWN;
+    }
+    const s = this.strike;
+    if (s && !s.done && this.now - s.start >= SWING) {
+      s.done = true;
+      if (!this.inReach()) this.say('Too far: step closer');
+      else if (s.spot === this.foeGuard) { this.score.stopped++; this.say('Trainer blocked your strike'); }
+      else { this.score.landed++; this.say('You hit its ' + SPOTS[s.spot].name + '!'); }
+    }
+    if (s && this.now - s.start > SWING + 150) this.strike = null;
+  }
+
+  // approach -> ready -> windup (the warning) -> recover (walks off) -> approach
+  updateTrainer(dt) {
+    const f = this.foe, n = this.npc, a = this.player;
+    if (this.now >= this.foeGuardUntil) {
+      this.foeGuard = Phaser.Utils.Array.GetRandom(IDS.filter(id => id !== this.foeGuard));
+      this.foeGuardUntil = this.now + Phaser.Math.Between(900, 1800);
+    }
+    if (f.state === 'approach') {
+      if (Phaser.Math.Distance.Between(n.x, n.y, a.x, a.y) > REACH - 20) this.walk(n, a, NPC_SPEED*dt);
+      else { f.state = 'ready'; f.until = this.now + Phaser.Math.Between(300, 900); }
+    } else if (f.state === 'ready') {
+      if (!this.inReach()) f.state = 'approach';
+      else if (this.now >= f.until) {
+        f.state = 'windup'; f.until = this.now + WINDUP; f.spot = Phaser.Utils.Array.GetRandom(IDS);
+      }
+    } else if (f.state === 'windup') {
+      if (this.now >= f.until) {
+        if (!this.inReach()) this.say('Trainer missed: out of reach');
+        else if (this.guard === f.spot && this.now < this.guardUntil) { this.score.blocked++; this.say('BLOCKED!'); }
+        else { this.score.taken++; this.say('You were hit: ' + SPOTS[f.spot].name); this.cameras.main.shake(120, 0.008); }
+        f.state = 'recover'; f.until = this.now + Phaser.Math.Between(900, 1600); this.pickTarget();
+      }
+    } else {
+      this.walk(n, this.target, NPC_SPEED*dt);
+      if (this.now >= f.until) f.state = 'approach';
+    }
+  }
+
+  draw() {
+    const g = this.gfx, a = this.player, b = this.npc, f = this.foe, s = this.strike;
+    g.clear();
+    for (const id of IDS) {
+      const mine = spotPos(a, id), theirs = spotPos(b, id);
+      g.fillStyle(0xffffff).fillCircle(mine.x, mine.y, 7).fillCircle(theirs.x, theirs.y, 7);
+      this.keyTags[id].setPosition(mine.x, mine.y);
+    }
+    // what you aim at (yellow) and where the trainer guards (grey bar)
+    const aim = spotPos(b, this.aim);
+    g.lineStyle(3, 0xfacc15).strokeCircle(aim.x, aim.y, 11);
+    this.shield(b, this.foeGuard, 0x374151);
+    if (this.guard) this.shield(a, this.guard, 0x1e3a8a);
+    // swords
+    if (f.state === 'windup') {
+      const left = (f.until - this.now)/WINDUP, t = spotPos(a, f.spot);
+      g.fillStyle(0xf97316).fillCircle(t.x, t.y, 9);
+      g.lineStyle(4, 0xf97316).strokeCircle(t.x, t.y, 10 + 34*left);          // ring closes as the swing lands
+      this.sword(b, t, 8 + 20*left, 0xffffff);
+      this.message.setText('Incoming: ' + SPOTS[f.spot].name + '  (press ' + SPOTS[f.spot].key + ')');
+    } else {
+      this.sword(b, a, 6, 0x9ca3af);
+      this.message.setText(this.now < this.msgUntil ? this.msg : '');
+    }
+    if (s) {
+      const p = Math.min(1, (this.now - s.start)/SWING), t = spotPos(b, s.spot);
+      this.sword(a, t, p * Math.max(0, Math.min(Math.hypot(t.x-a.x, t.y-a.y), REACH) - R - 28), 0xe5e7eb);
+    } else this.sword(a, aim, 0, 0xe5e7eb);
+    this.label.setPosition(b.x, b.y-R-16);
+    const sc = this.score;
+    this.scoreText.setText(`Your hits ${sc.landed} (blocked ${sc.stopped})    Trainer hits ${sc.taken} (you blocked ${sc.blocked})`);
+  }
+
+  // blade from a fighter toward a point; push moves it further out
+  sword(from, to, push, color) {
+    const ang = Math.atan2(to.y-from.y, to.x-from.x), c = Math.cos(ang), s = Math.sin(ang), at = r => [from.x+c*r, from.y+s*r];
+    this.gfx.lineStyle(5, color).lineBetween(...at(R-2+push), ...at(R+30+push));
+    this.gfx.lineStyle(5, 0x5b3a1a).lineBetween(...at(R-8+push), ...at(R-2+push));
+  }
+  shield(f, id, color) {
+    const mid = {head: -90, left: 180, right: 0}[id] * Math.PI/180;
+    this.gfx.lineStyle(7, color).beginPath();
+    this.gfx.arc(f.x, f.y, R+4, mid-0.6, mid+0.6); this.gfx.strokePath();
+  }
+
+  say(m) { this.msg = m; this.msgUntil = this.now + 1000; }
+  inReach() { return Phaser.Math.Distance.Between(this.player.x, this.player.y, this.npc.x, this.npc.y) <= REACH; }
+  // keep the two from overlapping: the player is pushed back, and the trainer too if the player is against a wall
+  separate() {
     const a = this.player, b = this.npc, d = Phaser.Math.Distance.Between(a.x,a.y,b.x,b.y);
-    if (d < 2*R && d > 0) { const p = (2*R-d)/d; a.x += (a.x-b.x)*p; a.y += (a.y-b.y)*p; this.clamp(a);
-      const d2 = Phaser.Math.Distance.Between(a.x,a.y,b.x,b.y);
-      if (d2 < 2*R && d2 > 0) { const q = (2*R-d2)/d2; b.x += (b.x-a.x)*q; b.y += (b.y-a.y)*q; this.clamp(b); this.pickTarget(); } }
+    if (d >= 2*R || d === 0) return;
+    const p = (2*R-d)/d; a.x += (a.x-b.x)*p; a.y += (a.y-b.y)*p; this.clamp(a);
+    const d2 = Phaser.Math.Distance.Between(a.x,a.y,b.x,b.y);
+    if (d2 < 2*R && d2 > 0) { const q = (2*R-d2)/d2; b.x += (b.x-a.x)*q; b.y += (b.y-a.y)*q; this.clamp(b); this.pickTarget(); }
+  }
+  walk(o, t, max) {
+    const far = Phaser.Math.Distance.Between(o.x, o.y, t.x, t.y), step = Math.min(max, far);
+    if (far > 0) this.move(o, (t.x-o.x)/far*step, (t.y-o.y)/far*step);
   }
   pickTarget() {
     this.target = {x: Phaser.Math.Between(WALL+R, W-WALL-R), y: Phaser.Math.Between(WALL+R, H-WALL-R)};
