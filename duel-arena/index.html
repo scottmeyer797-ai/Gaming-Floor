@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Duel Arena - step 1</title>
+<style>html,body{margin:0;background:#111;color:#ccc;font-family:sans-serif;text-align:center}</style></head>
+<body><div id="g"></div>
+<script src="phaser.min.js"></script>
+<script>
+// Step 1: one small arena, you (WASD / arrows) and an NPC trainer. Placeholder art only.
+const W = 800, H = 600, WALL = 40, R = 16, SPEED = 200;
+class Arena extends Phaser.Scene {
+  create() {
+    this.add.rectangle(W/2, H/2, W, H, 0x555555);                       // outer wall
+    this.add.rectangle(W/2, H/2, W-2*WALL, H-2*WALL, 0xc8b88a);         // sand floor
+    this.player = this.add.circle(200, H/2, R, 0x3b82f6);               // you: blue
+    this.npc = this.add.circle(600, H/2, R, 0xdc2626);                  // trainer: red
+    this.add.text(W/2, H/2-60, 'TRAINER', {fontSize:'12px', color:'#7a1010'}).setOrigin(0.5);
+    this.add.text(W/2, 10, 'Move: WASD or arrow keys', {fontSize:'14px', color:'#fff'}).setOrigin(0.5, 0);
+    this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
+    this.npcDir = 1; this.npcT = 0;
+    window.__game = this;  // for tests
+  }
+  update(_, ms) {
+    const dt = ms/1000, k = this.keys;
+    let dx = (k.D.isDown||k.RIGHT.isDown) - (k.A.isDown||k.LEFT.isDown);
+    let dy = (k.S.isDown||k.DOWN.isDown) - (k.W.isDown||k.UP.isDown);
+    if (dx && dy) { dx *= Math.SQRT1_2; dy *= Math.SQRT1_2; }
+    this.move(this.player, dx*SPEED*dt, dy*SPEED*dt);
+    // NPC trainer: paces up and down on its side of the arena
+    this.npcT += dt;
+    this.move(this.npc, 0, this.npcDir*80*dt);
+    if (this.npc.y <= WALL+R+80 || this.npc.y >= H-WALL-R-80) this.npcDir *= -1;
+    // keep the two from overlapping
+    const a = this.player, b = this.npc, d = Phaser.Math.Distance.Between(a.x,a.y,b.x,b.y);
+    if (d < 2*R && d > 0) { const p = (2*R-d)/d; a.x += (a.x-b.x)*p; a.y += (a.y-b.y)*p; this.clamp(a); }
+  }
+  move(o, dx, dy) { o.x += dx; o.y += dy; this.clamp(o); }
+  clamp(o) {
+    o.x = Phaser.Math.Clamp(o.x, WALL+R, W-WALL-R);
+    o.y = Phaser.Math.Clamp(o.y, WALL+R, H-WALL-R);
+  }
+}
+new Phaser.Game({type: Phaser.AUTO, width: W, height: H, parent: 'g', scene: Arena});
+</script></body></html>
