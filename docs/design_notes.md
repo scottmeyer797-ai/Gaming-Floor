@@ -72,3 +72,32 @@ Same source and caveat: voice call, speech recognition may have misheard details
 - Disarm: a skill or not?
 - How many spots a shield covers.
 - Tutorial and learning curve.
+
+---
+
+# Third brainstorm (2026-12-24, later call)
+
+Same source and caveat: voice call, speech recognition may have misheard details.
+
+## Scott's decisions
+
+- Setting: fantasy medieval world with magic.
+- Classes: mage, swordsman, spearman, archer, assassin, possibly more. A player can have up to two (for example a mage who adds swordsman to cover weakness up close). Each type has strengths and weaknesses.
+- Magic: chosen when first starting (Scott wants to explore this more). Start with one element and reach up to two as you level. Elements: fire, water, wind, earth, light, dark.
+- Conflict: guilds fight over food and building resources. Certain monsters drop very valuable loot. Guilds race to kill them, then must get the loot back to the guild home base while others may lie in wait.
+- Map: decently sized and fun at launch, and grows with the active player count. Regions such as mountains, snow and deep forest each have their own loot and monsters, and players face that region's elements.
+- Climate: without suitable clothing (for example warm clothes in snow) the climate affects the player. Same for other biomes.
+
+## Suggestions (not decided)
+
+- Allow dabbling in another path later; make light and dark rare or earned.
+- The second class is weaker than a specialist's.
+- Valuable loot slows the carrier or marks them on the map.
+- Cold drains stamina; climate gear is craftable.
+
+## Not yet discussed
+
+- Story or bigger threat.
+- Playable races.
+- Guild size and base raiding.
+- Day/night and seasons.
