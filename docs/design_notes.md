@@ -101,3 +101,87 @@ Same source and caveat: voice call, speech recognition may have misheard details
 - Playable races.
 - Guild size and base raiding.
 - Day/night and seasons.
+
+---
+
+# Fourth brainstorm (2026-12-24, "Brainstorm the game design" thread)
+
+Source: voice call with Scott. Speech recognition may have misheard details.
+Where this section differs from an earlier one, this section is newer.
+
+## Scott's decisions
+
+**Magic**
+- The player picks any spawn town. That town sets the starting element if they play a mage.
+- Mages have a range of spells, some stronger than others, with cooldowns and casting times.
+- Fireball is the strongest: hits the whole body, long cooldown, hard to cast so others can prepare. A direct hit badly wounds; it does not kill outright.
+- Lower-level spells mostly wear down weapon, shield or armor durability (details later).
+- Ice on the ground slows footwork (trap someone, or buy time to channel). Wind affects speed or dodging.
+
+**Races**
+- Playable: human, elf, dwarf, orc, with different body sizes and give and take.
+- Orc: strongest at level 1. Elf: very fast. Human: balanced. Dwarf: smaller target (orc strength on top would be too much).
+- Race edges stack on top of the level advantage.
+- Goblins, giants, dragons and other mythical creatures are in the world.
+
+**World, war and story**
+- A common enemy: a demon lord. Demon territory in the west, safe side in the east.
+- Snow biome in the north, jungle/forest in the south.
+- A constant battle line that players fight over (players push it).
+- Four generals, each commanding an army on a different stretch of the front.
+- Loot and monster difficulty scale up with distance from spawn towns, toward the front.
+- Guilds can work together to take land, then decide themselves whether to share it or fight over it.
+- When the demon lord is beaten, the world moves on. Winners get land, titles, unique looks, names on a monument, and a money reward (in-game gold first).
+
+**Groups and raids**
+- Solo, team or guild (pick one). Guild cap 50; each size has its own strengths and weaknesses.
+- Base raids happen inside raid windows. Sneak attacks allowed; no required declaration of war.
+
+**Time**
+- Two-hour days, realistic moon cycle; new moon is much darker and good for attacks.
+- Some types should do better in the dark (for example, an assassin buff).
+
+**Progression and player killing**
+- Experience points plus improvement by using a skill. Level 1 against level 80 should be unfair.
+- Attacking lower-level players is allowed but not worth it: poor loot and an XP deduction.
+- Others can collect a bounty on a marked attacker, who drops everything on death.
+
+**Death and combat**
+- Respawn at the nearest camp or guild base you hold.
+- Disarm move: about 50% chance when it hits the sword.
+- Shield covers one spot and must be moved to meet the attack.
+- Last stand is in: boosted speed and strength for a limited time.
+- Tutorial: NPC trainer teaches the basics, then learn against low-level monsters.
+
+**Money and build order**
+- Start with as little out of pocket as possible. In-game gold first; earning real money is a goal for later, funded first by a share of sales.
+- Finish planning first, then build the duel arena.
+
+## Suggestions (not decided)
+
+- Second element comes from travel or achievement, not the spawn town.
+- Fireball: interrupted if the mage is hit; can be rolled away from or taken on a shield; burns all armor and starts bleeding. Give frozen players a way out.
+- Dwarf: short reach, slower. Elf: bleeds out faster. Orc: biggest target, low stamina.
+- Generals are fire, water, wind, earth; demon lord is dark; light hurts him most. Ignored generals push harder. Open with one or two generals at launch. Each fallen general opens a path west.
+- Six spawn towns down the east edge; starting towns can never fall.
+- Land claimed by planting a banner and holding it; upkeep in food and building resources.
+- Teams of 2 to 6, cannot hold land, can be hired by guilds.
+- Raid windows in busy evening hours, changes take about a week; raids take only part of storage; front land open any time.
+- Assassin night buff is stealth, not damage. Torches and light magic counter the dark. Hide distant players at night.
+- Seasons: one per 3 moon cycles (about a real week), changing the war; a new general each game year (not answered).
+- Level gap: within ~10 skill decides, 10 to 30 the weaker can still win, far above that the veteran wins.
+- Outlaw mark: red name, shown on map, spawn guards attack, bounty paid from the outlaw's own gold, clears only with time played; self-defense never marks.
+- Short wait and weakness after respawn.
+- Disarm odds shift with stamina (~30% fresh, ~70% exhausted).
+- Shield costs no sword durability, stops arrows and fireballs, wears like armor.
+- Last stand: ~10 seconds, once per fight, die unless patched up; no last stand from a heart strike.
+- War should take the server months; freed west becomes land for guilds to contest.
+- Real money: later arena tournaments, looks-only trading; lawyer review before any payouts; never sell power.
+- Build order: duel arena, small raid, one stretch of front, full war.
+
+## Open questions
+
+- Light and dark magic: can players start with them?
+- Seasons: should they change gameplay?
+- Guild upkeep numbers, crafting.
+- How long last stand lasts.
