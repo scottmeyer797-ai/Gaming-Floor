@@ -34,3 +34,41 @@ Speech recognition may have misheard details. Decisions and suggestions are kept
 - How do armor and weapon types change weak spots or speed?
 - Ranged weapons, and how they are blocked.
 - Fighting while bleeding or low on stamina.
+
+---
+
+# Second brainstorm (2026-12-24, later call)
+
+Same source and caveat: voice call, speech recognition may have misheard details.
+
+## Scott's decisions
+
+- Death and loot: inventory has a set number of slots. The last two or three are drop slots, lost on death. Players keep their best gear in safe slots. In highly contested areas or certain high-stakes fights, you drop everything.
+- Armor can cover each of the six or seven weak spots. It weakens with hits (depending on type), then the next hit lands clean.
+- Trade-offs everywhere: big swords hit hard but swing slowly; knives and thin swords are fast but need more hits.
+- Arrows: a fast enough player can swipe them out of the air; otherwise a well-aimed arrow hits the targeted weak spot. Bow skill levels up into multiple arrows at once or rapid fire.
+- Bleeding speed depends on how many times your weak points were struck.
+- Stamina never hits zero; a weakened player is slower.
+- Hand to hand (punches, kicks, shoves) exists for self-defense if disarmed.
+- Shields: the player can move the shield to cover different weak spots while fighting, including while attacking. Number of spots covered is undecided.
+- Disarming: probably a skill (still to discuss). Grip weakens as stamina drops, so even a successful block can lose the sword: about 1 in 100 at full stamina, rising as stamina falls.
+- There is a weak spot on the back. A teammate covering it is a good addition.
+- Last stand: sounds cool but undecided. The opponent could back off and let it fizzle, which may be a fair trade-off.
+
+## Suggestions (not decided)
+
+- New loot and gold go into drop slots until banked at a village (Scott did not answer this).
+- Clear borders, warnings and better rewards for full-loot zones.
+- Heavier armor costs stamina or speed; show armor damage visibly.
+- Multi-shot and rapid fire cost accuracy, stamina and arrows.
+- Shield covers two or three spots, slows movement, one-handed only.
+- Unarmed attacks are weak against armor; a timed move could disarm; a shove breaks turtling.
+- Show a visible grip warning.
+- Start the prototype with sword and knife.
+
+## Open questions
+
+- Last stand: in or out?
+- Disarm: a skill or not?
+- How many spots a shield covers.
+- Tutorial and learning curve.
