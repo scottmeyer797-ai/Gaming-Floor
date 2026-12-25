@@ -30,7 +30,7 @@ void main(){
     float e = pow(abs(q.x), .55) + pow(abs(q.y), .55); float k = 1. - pow(t * 2. - 1., 2.); if (e > .96 * k) discard; c = mix(vC, vec3(1.), step(e, .72 * k)); g = 1.; }
   else if (vKind < 3.5) { if (r > 1. - t * .8) discard; }
   else if (vKind < 4.5) {                                    // ground shockwave
-    float R = .10 + .82 * (1. - pow(1. - t, 2.6)), w = .058 * (1. - t) * (.35 + 1.1 * n(vec2(cos(a), sin(a)) * 3.5 + vSeed * 20.)), d = abs(r - R), d2 = abs(r - R * .80); if (d > w && d2 > w * .35) discard; g = .16 * (1. - t); c = mix(vC, vec3(1.), step(d, w * .35)); }
+    float R = .10 + .82 * (1. - pow(1. - t, 2.6)), w = .026 * (1. - t) * (.35 + 1.1 * n(vec2(cos(a), sin(a)) * 3.5 + vSeed * 20.)), d = abs(r - R), d2 = abs(r - R * .80); if (d > w && d2 > w * .35) discard; g = .10 * (1. - t); }
   else {                                                     // cut across the screen: a long thin eye shape
     float w = (1. - q.x * q.x) * (1. - smoothstep(.35, 1., t)) ; if (abs(q.y) > w || q.x > mix(-1., 1.6, smoothstep(0., .35, t))) discard; c = abs(q.y) < w * .5 ? vec3(1.) : vC; g = .30; }
   gl_FragColor = vec4(c, g);
@@ -101,6 +101,8 @@ export class Effects {
   pool(x, z, r = 0.55, grow = 5) { if (this.gore) this.pools.push({ x, z, r, t: 0, grow, next: 0 }); }
   shards(x, dir, n = 12, c = '#c9d2e4') { for (let i = 0; i < n; i++) this.put(KIND.shard, x, { v: V(rnd(-2, 2), rnd(0.5, 3.6), rnd(-2, 2)).addScaledVector(dir, rnd(0.5, 3)), size: rnd(0.03, 0.09), life: rnd(0.8, 1.9), g: 10, spin: rnd(-14, 14), c: i % 3 ? c : '#f0c668' }); }
   motes(x, n, c, up = 1) { for (let i = 0; i < n; i++) this.put(KIND.mote, V(x.x + rnd(-0.4, 0.4), x.y + rnd(-0.5, 0.5), x.z + rnd(-0.4, 0.4)), { v: V(rnd(-0.3, 0.3), rnd(0.5, 1.8) * up, rnd(-0.3, 0.3)), size: rnd(0.012, 0.035), life: rnd(0.5, 1.2), c }); }
+  // shows one of everything for a single frame while the game loads, so the graphics card has prepared it all before the first blow
+  warm() { for (const k of Object.values(KIND)) this.put(k, V(0, 1, 0), { size: 0.2, life: 9, v: V(0, 0.1, 0) }); for (const t of this.trails) for (let i = 0; i < 4; i++) t.push(V(i * 0.1, 1, 0), V(i * 0.1, 1.5, 0)); this.arena.marks?.add(1, 0, 0, 0.3, 0.3, 0, 1); this.update(1 / 60); }
   clear() { this.glow.list.length = this.soft.list.length = 0; this.pools = []; this.trails.forEach(t => { t.pts = []; t.mesh.visible = false; }); this.arena.marks?.clear(); }
   update(dt) {
     const M = this.arena.marks; const land = p => { if (Math.hypot(p.x.x, p.x.z) < 10.6 && M) M.add(p.size > 0.034 ? 0 : 2, p.x.x, p.x.z, p.size * (p.size > 0.034 ? 3.4 : 1.7), p.size * 1.9, Math.atan2(p.v.z, p.v.x), 1); };

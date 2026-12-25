@@ -1,6 +1,7 @@
 // Developer page: shows a fighter from several sides.
 import * as THREE from 'three'; import { Model } from '../src/char/model.js'; import { world } from '../src/engine/toon.js'; import { ASSETS } from '../src/assets/index.js';
-window.view = (name, shots, w, h, cols, o = {}) => {
+import { loadFonts } from '../src/ui/fonts.js';
+window.view = async (name, shots, w, h, cols, o = {}) => { await loadFonts();
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setSize(w, h); document.body.appendChild(r.domElement);
   world.uShadowOn.value = 0; const rows = Math.ceil(shots.length / cols), cw = w / cols, ch = h / rows; world.uRes.value.set(cw, ch); world.uFogColor.value.set('#8fa3c8'); world.uFogWest.value.set('#8fa3c8');
   const dt = new THREE.DepthTexture(4, 4); dt.compareFunction = THREE.LessEqualCompare; const rt = new THREE.WebGLRenderTarget(4, 4, { depthTexture: dt }); world.uShadowMap.value = dt; r.setRenderTarget(rt); r.clear(); r.setRenderTarget(null);

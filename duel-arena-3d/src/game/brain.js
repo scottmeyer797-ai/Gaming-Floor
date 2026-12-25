@@ -9,7 +9,7 @@ export const TEMPERS = {
   trainer: { react: 0.26, read: 0.42, perfect: 0.04, dodge: 0.08, pace: [1.5, 2.6], combo: 0.1,  feint: 0.0,  heart: 0.10, kick: 0.12, disarm: 0.05, learn: 0.3, smart: 0.45, careful: 0.7, punish: 0.35 },
   dwarf:   { react: 0.23, read: 0.60, perfect: 0.10, dodge: 0.05, pace: [1.1, 2.1], combo: 0.35, feint: 0.05, heart: 0.12, kick: 0.45, disarm: 0.12, learn: 0.5, smart: 0.6,  careful: 0.6, punish: 0.55 },
   elf:     { react: 0.19, read: 0.60, perfect: 0.14, dodge: 0.34, pace: [0.8, 1.7], combo: 0.5,  feint: 0.34, heart: 0.14, kick: 0.12, disarm: 0.10, learn: 0.6, smart: 0.75, careful: 0.8, punish: 0.7 },
-  orc:     { react: 0.24, read: 0.58, perfect: 0.12, dodge: 0.08, pace: [0.7, 1.6], combo: 0.45, feint: 0.12, heart: 0.16, kick: 0.40, disarm: 0.10, learn: 0.5, smart: 0.6,  careful: 0.25, punish: 0.7 },
+  orc:     { react: 0.24, read: 0.70, perfect: 0.12, dodge: 0.08, pace: [0.5, 1.2], combo: 0.6,  feint: 0.12, heart: 0.16, kick: 0.40, disarm: 0.10, learn: 0.5, smart: 0.6,  careful: 0.51, punish: 0.85 },
   herald:  { react: 0.17, read: 0.76, perfect: 0.26, dodge: 0.24, pace: [0.6, 1.4], combo: 0.6,  feint: 0.38, heart: 0.20, kick: 0.30, disarm: 0.22, learn: 0.8, smart: 0.9,  careful: 0.6, punish: 0.9 },
 };
 

@@ -1,7 +1,7 @@
 // Loads a sculpted fighter and builds the moving model: skeleton, body, ink outline.
 import * as THREE from 'three';
 import { toonMaterial, lineMaterial, paletteTexture, figureUniforms } from '../engine/toon.js';
-import { paintFace, FACES, lookCell } from './face.js';
+import { paintFace, FACES, lookCell } from './face.js'; import { wearCrest } from './crest.js';
 
 export function geometry(g, buf) {
   const at = (T, off, n) => new T(buf, off, n), P = at(Int16Array, g.pos, g.nv * 3), pos = new Float32Array(g.nv * 3), k = g.scale / 32767;
@@ -30,7 +30,7 @@ export class Model {
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.bones);
     const face = faces[meta.name] ||= paintFace(FACES[meta.name]);
-    this.u = figureUniforms(paletteTexture(o.pal || meta.pal), face); this.u.uFaceBox.value.set(...meta.faceBox);
+    this.u = figureUniforms(paletteTexture(o.pal || meta.pal), face); this.u.uFaceBox.value.set(...meta.faceBox); wearCrest(this.u, meta.name);
     this.meshes = {}; this.headMeshes = []; const isHead = []; meta.bones.forEach((b, i) => { isHead[i] = b.name === 'head' || (b.parent >= 0 && isHead[b.parent]); });
     const fill = toonMaterial(this.u), line = lineMaterial(this.u, o.line ?? 2.3);
     for (const [name, g] of Object.entries(meta.groups)) {

@@ -10,6 +10,6 @@ export const ROSTER = {
 export const PLAYABLE = ['ren', 'sylwen', 'borin', 'garrok'];
 // The ladder. tell > 1 makes their strikes slower and easier to read; blood scales how much they can lose.
 export const LADDER = [
-  { who: 'alden', temper: 'trainer', tell: 2.5, level: 8 }, { who: 'borin', temper: 'dwarf', tell: 1.95, level: 9 }, { who: 'sylwen', temper: 'elf', tell: 2.0, level: 10 }, { who: 'garrok', temper: 'orc', tell: 1.5, level: 11 }, { who: 'herald', temper: 'herald', tell: 1.55, level: 13 },
+  { who: 'alden', temper: 'trainer', tell: 2.5, level: 8 }, { who: 'borin', temper: 'dwarf', tell: 1.85, level: 9 }, { who: 'sylwen', temper: 'elf', tell: 2.0, level: 10 }, { who: 'garrok', temper: 'orc', tell: 1.32, level: 11 }, { who: 'herald', temper: 'herald', tell: 1.65, level: 12 },
 ];
 export const DIFFICULTY = { easy: { name: 'Easy', tell: 1.28, react: 1.35, level: -3, note: 'Slow, clear strikes' }, normal: { name: 'Normal', tell: 1, react: 1, level: 0, note: 'As designed' }, hard: { name: 'Hard', tell: 0.8, react: 0.85, level: 3, note: 'Fast strikes, many feints' } };

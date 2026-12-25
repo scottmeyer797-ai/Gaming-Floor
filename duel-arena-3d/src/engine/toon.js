@@ -53,7 +53,7 @@ void main(){
 const toonFrag = /* glsl */`
 #include <common>
 uniform sampler2D uPal, uFace, uFaceFar; uniform vec3 uSun, uKey, uFill, uRimEast, uRimWest, uHeadPos, uFlash; uniform vec4 uFaceBox; uniform vec2 uFaceCell;
-uniform float uTime, uGlow, uFade; uniform mat3 uHeadInv; uniform vec4 uAura;
+uniform float uTime, uGlow, uFade; uniform mat3 uHeadInv; uniform vec4 uAura; uniform sampler2D uCrest; uniform vec4 uCrestBox, uCrestCol; uniform float uCrestMat;
 flat varying float vMat; varying vec3 vN, vW, vInfo, vBind;
 ${SHADOW_GLSL}
 ${FOG_GLSL}
@@ -89,6 +89,10 @@ void main(){
       base = mix(base, f.rgb, f.a * front); shade = mix(shade, f.rgb * vec3(.80,.74,.88), f.a * front); ink = f.a * front;
     }
   }
+  float crest = 0.;
+  if (abs(vMat - uCrestMat) < .5 && vBind.z < uCrestBox.w) { // one brushed sign on the back
+    vec2 q = vec2(uCrestBox.x - vBind.x, vBind.y - uCrestBox.y) / uCrestBox.z + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { crest = smoothstep(.42, .58, texture2D(uCrest, q).a); base = mix(base, uCrestCol.rgb, crest); shade = mix(shade, uCrestCol.rgb * vec3(.66, .58, .76), crest); }
+  }
   float ndl = dot(N, uSun), sun = sunVisible(vW + N * .02, .0016);
   float open = vInfo.x;                                      // baked: how open to the sky this spot is
   float edge = hair ? .05 : skin ? .035 : .03;
@@ -119,6 +123,7 @@ void main(){
   float side = N.x;
   float rw = smoothstep(.60, .70, fr) * smoothstep(-.05, -.45, side), re = smoothstep(.66, .74, fr) * smoothstep(.0, .5, side);
   col = mix(col, uRimWest * 1.15 + base * .25, rw * rimK * .85 * (1. - ink)); col = mix(col, uRimEast * 1.2, re * rimK * .6 * (.35 + .65 * sun) * (1. - ink));
+  col += uCrestCol.rgb * crest * uCrestCol.a * (.8 + .2 * sin(uTime * 3.));
   if (!hair) col += C.rgb * uGlow * (1. + .25 * sin(uTime * 5. + vBind.y * 9.));
   col = mix(col, uAura.rgb, uAura.a * (smoothstep(.45, .8, fr) * .9 + .10));
   col = airTint(col, vW, cameraPosition, .012);
@@ -185,6 +190,7 @@ export function figureUniforms(pal, face) {   // one set per fighter, shared by 
   return {
     uPal: { value: pal }, uFace: { value: face || null }, uFaceFar: { value: face?.far || face || null }, uFaceBox: { value: new THREE.Vector4(-0.1, 1.5, 0.2, 0.2) }, uFaceCell: { value: new THREE.Vector2(0, 0) },
     uHeadPos: { value: new THREE.Vector3(0, 1.65, 0) }, uHeadInv: { value: new THREE.Matrix3() },
+    uCrest: { value: null }, uCrestBox: { value: new THREE.Vector4(0, 0, 1, -99) }, uCrestCol: { value: new THREE.Vector4(1, 1, 1, 0) }, uCrestMat: { value: -9 },
     uFlash: { value: new THREE.Color(0, 0, 0) }, uAura: { value: new THREE.Vector4(1, 0.3, 0.1, 0) }, uGlow: { value: 1 }, uFade: { value: 1 },
   };
 }

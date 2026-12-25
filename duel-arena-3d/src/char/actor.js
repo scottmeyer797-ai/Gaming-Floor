@@ -12,7 +12,7 @@ export class Actor {
     scene.add(this.model.group, this.sword.group); this.scene = scene; this.time = Math.random() * 5; this.jolt = 0; this.joltV = 0; this.offset = null; this.mode = ''; this.blinkAt = 2; this.ready = 1; this.ground = null; this.expr = 'calm';
     this.head = new THREE.Vector3();
   }
-  dispose() { this.scene.remove(this.model.group, this.sword.group); }
+  dispose() { this.scene.remove(this.model.group, this.sword.group); this.model.skeleton.dispose(); }
   hitBlade(k = 1) { this.jolt = Math.min(this.jolt + k, 1.6); }
 
   target(foe) {                                             // the aimed weak spot, seen from between this fighter's shoulders
