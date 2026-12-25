@@ -62,3 +62,22 @@ Test: the same cuts, voice and sound as video 5, using its own tools (picture: `
 - Video 6 adds three clashes on blocks and two swings on strikes.
 
 **Lemo Opuscar and VideoLingo, 2026-12-24.** Read the licence and readme only. Neither was run.
+
+## Voices (added 2026-12-24)
+
+| Voice engine | Licence | Status |
+|---|---|---|
+| [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | Apache 2.0, commercial use allowed | Tried. Makes a voice from a written description. Voices 1 to 6 on the picker |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) | MIT, commercial use allowed. Adds a hidden "made by AI" mark that people should not hear | Tried. Copies a voice from a 10 second clip. Voices 7 to 12 |
+| [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) | Apache 2.0, commercial use allowed | Tried. Fastest. Scott disliked the first set. Voices 13 and 14 |
+| [Donated voices](https://huggingface.co/kyutai/tts-voices) | Only the `voice-donations` folder is CC0. Other folders there ban commercial use | Source clips for voices 8 to 12 |
+
+Setup, no account needed:
+```
+python3 -m venv qv && qv/bin/pip install qwen-tts soundfile
+uv venv --python 3.11 cv && uv pip install --python cv/bin/python chatterbox-tts "setuptools<81"
+```
+Each clip of about 9 seconds takes roughly 40 seconds to make on the cloud machine.
+Scripts, clips and the donated source clips are in `gaming/shorts/source/voices/`.
+To reuse one voice for every video, give Chatterbox the chosen clip. Tested on voice 1 with new text: 0.94 likeness, against 0.70 to 0.78 for the other clips compared.
+Picker page: https://claude.ai/artifact/3mj9T35vhaCJgFvux5iGSs
