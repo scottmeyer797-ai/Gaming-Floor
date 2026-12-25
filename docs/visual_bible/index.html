@@ -60,7 +60,12 @@ function item(id, src, title, sub, yes = 'Approve') {
 }
 function section(id, label, text) { nav.append(el('a', { href: '#' + id, textContent: label })); main.append(el('h2', { id, textContent: label }), el('p', { textContent: text })); }
 
-section('look', 'Look', 'Pick one. Press “Use this look” on it, or Redo with a note if none is right. Everything below is drawn in look A for now and can be redrawn in B or C. Tap a picture to see it large.');
+section('art', 'Anime art', 'Made with a free image model (Animagine XL 4.0). These show the quality still art can reach. The outfit and sword still drift from picture to picture.');
+main.append(el('div', { className: 'grid wide' }, item('art-ren-action', 'art/ren-episode2.jpg', 'Ren in action', 'Sample')));
+main.append(el('div', { className: 'grid' }, item('art-ren-portrait', 'art/ren-portrait.jpg', 'Ren portrait', 'Sample'), item('art-ren-sheet', 'art/ren-sheet.jpg', 'Ren design sheet', 'Sample')));
+section('skins', 'Player skins', 'Eight ready-made looks any class can use. Weapons, armour and class outfits get layered on later.');
+main.append(el('div', { className: 'grid' }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => item('skin-' + i, `art/skin${i}.jpg`, 'Skin ' + i, 'First draft'))));
+section('look', '3D look', 'Pick one. Press “Use this look” on it, or Redo with a note if none is right. The 3D sheets and clips below are drawn in look A for now and can be redrawn in B or C. Tap a picture to see it large.');
 main.append(el('div', { className: 'grid wide' }, ...LOOKS.map(([k, n, s]) => item('look-' + k, `media/look-${k}.jpg`, `${k}: ${n}`, s, 'Use this look'))));
 for (const [who, name, who2] of CHARS) {
   section(who, name, who2 + '. Name and design are placeholders until you approve them.');

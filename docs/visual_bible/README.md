@@ -11,3 +11,7 @@ characters stay the same from picture to picture. Redraw it, with every sheet an
 
 The three looks are the `STYLES` table in `duel-arena-3d/tools/bible-page.js`. `index.html` is the review page; its
 text says the items are drawn in look A, so change that line after redrawing. Names and designs are placeholders.
+
+## Anime art
+`art/` holds still art from Animagine XL 4.0 (CreativeML Open RAIL++-M), made on CPU by `gen/generate.py`
+(diffusers, bfloat16, 26 steps, about 3 minutes an image on 4 cores; expects the checkpoint in `model/`).
