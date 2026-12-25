@@ -5,16 +5,16 @@ const TAPS = { Space: 'dodge', KeyE: 'disarm', KeyF: 'kick', KeyV: 'view', KeyM:
 export class Input {
   constructor(el) {
     this.el = el; this.held = {}; this.stick = [0, 0]; this.spot = 'heart'; this.sens = 1; this.handlers = {}; this.locked = false; this.enabled = false; this.pointer = null; this.anchor = null; this.pad = null; this.padWas = {}; this.device = 'mouse'; this.invert = false;
-    addEventListener('keydown', e => { if (e.repeat) { if (this.enabled && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault(); return; } if (this.enabled) { if (KEYS[e.code]) { this.held[KEYS[e.code]] = true; e.preventDefault(); } if (TAPS[e.code]) { e.preventDefault(); this.fire(TAPS[e.code]); } this.device = 'mouse'; } else if (TAPS[e.code] === 'mute' || TAPS[e.code] === 'pause') this.fire(TAPS[e.code]); });
+    addEventListener('keydown', e => { if (e.repeat) { if (this.enabled && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault(); return; } if (this.enabled) { if (KEYS[e.code]) { this.held[KEYS[e.code]] = true; if (e.code === 'KeyQ') this.quick = true; e.preventDefault(); } if (TAPS[e.code]) { e.preventDefault(); this.fire(TAPS[e.code]); } this.device = 'mouse'; } else if (TAPS[e.code] === 'mute' || TAPS[e.code] === 'pause') this.fire(TAPS[e.code]); });
     addEventListener('keyup', e => { if (KEYS[e.code]) this.held[KEYS[e.code]] = false; }); addEventListener('blur', () => { this.release(); this.fire('blur'); });
-    addEventListener('mousedown', e => { if (!this.enabled || (e.target !== el && !this.locked)) return; e.preventDefault(); this.device = 'mouse'; this.fire('click'); if (e.button === 0) this.fire('strike'); else if (e.button === 2) this.held.guard = true; else if (e.button === 1) this.fire('kick'); });
+    addEventListener('mousedown', e => { if (!this.enabled || (e.target !== el && !this.locked)) return; e.preventDefault(); this.device = 'mouse'; this.fire('click'); if (e.button === 0) this.fire('strike'); else if (e.button === 2) this.held.guard = this.quick = true; else if (e.button === 1) this.fire('kick'); });
     addEventListener('mouseup', e => { if (e.button === 2) this.held.guard = false; }); addEventListener('contextmenu', e => { if (this.enabled || e.target === el) e.preventDefault(); });
-    addEventListener('mousemove', e => { if (!this.enabled) return; if (this.locked) { const k = 0.0062 * this.sens; this.push(e.movementX * k, -e.movementY * k); } else this.pointer = [e.clientX, e.clientY]; });
+    addEventListener('mousemove', e => { if (!this.enabled) return; if (this.locked) { const k = 0.0062 * this.sens, c = v => Math.max(-250, Math.min(250, v)); this.push(c(e.movementX) * k, -c(e.movementY) * k); } else this.pointer = [e.clientX, e.clientY]; });
     document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (was && !this.locked) this.fire('unlock'); });
   }
   on(name, fn) { this.handlers[name] = fn; }
   fire(name) { this.handlers[name]?.(); }
-  release() { this.held = {}; }
+  release() { this.held = {}; this.quick = false; }
   push(dx, dy) { let [x, y] = this.stick; x += dx; y += dy; const l = Math.hypot(x, y); if (l > 1.12) { x *= 1.12 / l; y *= 1.12 / l; } this.stick = [x, y]; }
   async lock() { if (this.locked || !this.el.requestPointerLock) return; try { await this.el.requestPointerLock({ unadjustedMovement: true }); } catch { try { await this.el.requestPointerLock(); } catch { /* plain mouse works too */ } } }
   unlock() { if (this.locked) document.exitPointerLock(); }
@@ -30,7 +30,8 @@ export class Input {
   }
   // hand the current intentions to a fighter
   drive(f) {
-    const h = this.held, i = f.input; i.guard = !!(h.guard || this.padGuard); this.spot = spotFromStar(this.stick[0], this.stick[1], i.guard, this.spot); i.aim = this.spot;
+    const h = this.held, i = f.input; i.guard = !!(h.guard || this.padGuard || this.quick); this.quick = false;   // quick: a tap shorter than one frame still counts
+    this.spot = spotFromStar(this.stick[0], this.stick[1], i.guard, this.spot); i.aim = this.spot;
     const x = (h.right ? 1 : 0) - (h.left ? 1 : 0) + this.move[0], z = (h.up ? 1 : 0) - (h.down ? 1 : 0) + this.move[1]; i.mx = Math.max(-1, Math.min(1, x)); i.mz = Math.max(-1, Math.min(1, z)); i.sprint = !!(h.sprint || this.padRun); i.patch = !!(h.patch || this.padPatch);
   }
 }

@@ -42,7 +42,7 @@ export class Stage {
     this.chain?.forEach(t => t.dispose()); this.chain = [2, 4, 8, 16, 32].map(d => new THREE.WebGLRenderTarget(Math.max(2, W / d | 0), Math.max(2, H / d | 0), { type: THREE.HalfFloatType, depthBuffer: false }));
     if (this.shadowSize !== q.shadow) {
       this.sunRT?.dispose(); const d = new THREE.DepthTexture(q.shadow, q.shadow); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
-      this.sunRT = new THREE.WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: d }); this.shadowSize = q.shadow; world.uShadowMap.value = d; world.uShadowTexel.value = 1 / q.shadow;
+      this.sunRT = new THREE.WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: d }); this.shadowSize = q.shadow; this.r.initRenderTarget(this.sunRT); world.uShadowMap.value = d; world.uShadowTexel.value = 1 / q.shadow;
     }
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); world.uRes.value.set(W, H); this.fx.uRes.value.set(W, H); this.fx.tScene.value = this.main.texture; this.fx.tBloom.value = this.chain[0].texture;
   }

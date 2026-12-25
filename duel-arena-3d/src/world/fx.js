@@ -30,9 +30,9 @@ void main(){
     float e = pow(abs(q.x), .55) + pow(abs(q.y), .55); float k = 1. - pow(t * 2. - 1., 2.); if (e > .96 * k) discard; c = mix(vC, vec3(1.), step(e, .72 * k)); g = 1.; }
   else if (vKind < 3.5) { if (r > 1. - t * .8) discard; }
   else if (vKind < 4.5) {                                    // ground shockwave
-    float R = 1. - pow(1. - t, 2.6), w = .16 * (1. - t) * (.6 + .8 * n(vec2(a * 5. + 20., vSeed * 20.))); if (abs(r - R * .92) > w) discard; g = .55 * (1. - t); c = mix(vC, vec3(1.), step(abs(r - R * .92), w * .4)); }
+    float R = .10 + .82 * (1. - pow(1. - t, 2.6)), w = .058 * (1. - t) * (.35 + 1.1 * n(vec2(cos(a), sin(a)) * 3.5 + vSeed * 20.)), d = abs(r - R), d2 = abs(r - R * .80); if (d > w && d2 > w * .35) discard; g = .16 * (1. - t); c = mix(vC, vec3(1.), step(d, w * .35)); }
   else {                                                     // cut across the screen: a long thin eye shape
-    float w = (1. - q.x * q.x) * (1. - smoothstep(.35, 1., t)) ; if (abs(q.y) > w || q.x > mix(-1., 1.6, smoothstep(0., .35, t))) discard; c = abs(q.y) < w * .55 ? vec3(1.) : vC; g = .8; }
+    float w = (1. - q.x * q.x) * (1. - smoothstep(.35, 1., t)) ; if (abs(q.y) > w || q.x > mix(-1., 1.6, smoothstep(0., .35, t))) discard; c = abs(q.y) < w * .5 ? vec3(1.) : vC; g = .30; }
   gl_FragColor = vec4(c, g);
 }`;
 const softFrag = /* glsl */`
@@ -72,7 +72,7 @@ class Trail {                                                // ribbon between t
     this.pts = []; const n = KEEP * SUB + 1; const G = this.g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.uv = new THREE.BufferAttribute(new Float32Array(n * 4), 2); this.pos.setUsage(THREE.DynamicDrawUsage); this.uv.setUsage(THREE.DynamicDrawUsage); G.setAttribute('position', this.pos); G.setAttribute('uv', this.uv); const I = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); G.setIndex(I);
     this.u = { uC: { value: new THREE.Color('#9fd8ff') }, uD: { value: new THREE.Color('#3f7dff') }, uTime: world.uTime };
     this.mesh = new THREE.Mesh(G, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.NoBlending, uniforms: this.u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vUv; uniform vec3 uC, uD; uniform float uTime; ${NOISE} void main(){ float a = vUv.x, v = vUv.y; float st = n(vec2(v * 11., a * 2.2 + 3.)) * .75 + n(vec2(v * 29., a * 3.)) * .25; float cut = smoothstep(.10, 1., a) * 1.05; if (st < cut * (1.25 - v * .45)) discard; if (v < .10 + a * .42) discard; vec3 c = mix(uC, uD, smoothstep(.25, .75, a + (1. - v) * .35)); if (v > .82 - a * .3 || a < .10) c = vec3(1.); gl_FragColor = vec4(c, .55 * (1. - a) + .15); }` }));
+      fragmentShader: `varying vec2 vUv; uniform vec3 uC, uD; uniform float uTime; ${NOISE} void main(){ float a = vUv.x, v = vUv.y; float st = n(vec2(v * 11., a * 2.2 + 3.)) * .75 + n(vec2(v * 29., a * 3.)) * .25; float cut = smoothstep(.10, 1., a) * 1.05; if (st < cut * (1.25 - v * .45)) discard; if (v < .26 + a * .46) discard; vec3 c = mix(uC, uD, smoothstep(.18, .62, a + (1. - v) * .55)); if (v > .93 - a * .10 || a < .045) c = vec3(1.); gl_FragColor = vec4(c, .13 * (1. - a) + .05); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.visible = false; scene.add(this.mesh);
   }
   push(a, b) { this.pts.unshift({ a: a.clone(), b: b.clone(), t: 0 }); if (this.pts.length > KEEP) this.pts.pop(); }
@@ -89,7 +89,7 @@ export class Effects {
   sparks(x, dir, n = 18, o = {}) { for (let i = 0; i < n; i++) { const v = V(rnd(-1, 1), rnd(-0.6, 1.2), rnd(-1, 1)).multiplyScalar(o.spread ?? 3.4).addScaledVector(dir, rnd(1, 6) * (o.push ?? 1)); this.put(KIND.spark, x, { v, size: rnd(0.012, 0.026), stretch: 0.045, life: rnd(0.14, 0.46), g: 13, drag: 1.4, c: o.c || (i % 3 ? '#ffc04a' : '#fff2c0') }); } }
   star(x, size, c = '#ffd257', life = 0.17) { this.put(KIND.star, x, { size, life, c }); }
   flare(x, size, c = '#bfe8ff', life = 0.3) { this.put(KIND.flare, x, { size, life, c, rot: 0 }); this.put(KIND.flare, x, { size: size * 0.55, life: life * 0.8, c, rot: Math.PI / 4 }); }
-  slash(x, size, rot, c = '#ffffff', life = 0.22) { this.put(KIND.slash, x, { size, life, c, rot, stretch: 0.045 }); }
+  slash(x, size, rot, c = '#ffffff', life = 0.22) { this.put(KIND.slash, x, { size, life, c, rot, stretch: size > 3 ? 0.022 : 0.036 }); }
   ring(x, z, size, c = '#ffe9b8', life = 0.45) { this.put(KIND.ring, V(x, 0.03, z), { size, life, c }); }
   dust(x, z, n = 5, o = {}) { for (let i = 0; i < n; i++) { const a = rnd(6.28), s = rnd(0.4, 1.5) * (o.speed ?? 1); this.put(KIND.puff, V(x + Math.cos(a) * 0.1, 0.06, z + Math.sin(a) * 0.1), { v: V(Math.cos(a) * s + (o.dx || 0), rnd(0.25, 0.9), Math.sin(a) * s + (o.dz || 0)), size: rnd(0.14, 0.30) * (o.size ?? 1), grow: 0.55 * (o.size ?? 1), life: rnd(0.35, 0.75), drag: 3.2, spin: rnd(-1, 1), c: o.c || '#efd9c0' }); } }
   wound(x, dir, k = 1) {

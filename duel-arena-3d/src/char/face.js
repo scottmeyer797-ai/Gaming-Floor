@@ -1,4 +1,5 @@
 // Paints an anime face for every expression onto one texture. The shader projects it onto the head from the front.
+// A second, bolder set (bigger eyes, thicker lines) takes over when the head is small on screen, the way animators simplify a distant face.
 import * as THREE from 'three';
 const CELL = 768;
 export const LOOKS = ['calm', 'focus', 'shout', 'hurt', 'blink', 'smile', 'dead', 'fury'];
@@ -16,6 +17,10 @@ const EXPR = {
 
 export function paintFace(s) {
   if (s.hidden) { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; }   // helmets hide the face
+  const t = sheet(s, CELL); t.far = sheet(far(s), 256); return t;
+}
+const far = s => ({ ...s, far: true, eyeW: (s.eyeW ?? 0.098) * 1.20, eyeH: (s.eyeH ?? 0.072) * 1.26, iris: (s.iris ?? 0.056) * 1.20, eyeY: (s.eyeY ?? 0.565) - 0.012, lashW: (s.lashW ?? 0.026) * 1.75, browW: (s.browW ?? 0.020) * 1.4 + 0.008, eye: mixc(s.eye, s.eyeDark, 0.30), eyeLight: mixc(s.eyeLight, s.eye, 0.45), mouthW: (s.mouthW ?? 0.052) * 1.12 });
+function sheet(s, CELL) {
   const cv = document.createElement('canvas'); cv.width = CELL * 4; cv.height = CELL * 2;
   const c = cv.getContext('2d');
   LOOKS.forEach((name, i) => {
@@ -26,7 +31,7 @@ export function paintFace(s) {
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.premultiplyAlpha = false; return t;
 }
-const mixc = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')})`; };
+const mixc = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 
 function face(c, s, e) {
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -35,7 +40,7 @@ function face(c, s, e) {
   const blush = (x, y, r, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, s.blush || '#ff7d6e'); g.addColorStop(1, 'rgba(255,125,110,0)'); c.globalAlpha = a; c.fillStyle = g; c.save(); c.translate(x, y); c.scale(1.25, 0.72); c.translate(-x, -y); c.fillRect(x - r, y - r, 2 * r, 2 * r); c.restore(); c.globalAlpha = 1; };
   if (s.blushA !== 0) { blush(0.265, 0.44, 0.095, s.blushA ?? 0.30); blush(0.735, 0.44, 0.095, s.blushA ?? 0.30); }
   // nose: one small stroke and a soft shadow
-  c.strokeStyle = s.line; c.lineWidth = 0.0065; c.globalAlpha = 0.75; c.beginPath(); c.moveTo(0.508, 0.383); c.quadraticCurveTo(0.499, 0.374, 0.489, 0.380); c.stroke(); c.globalAlpha = 1;
+  if (!s.far) { c.strokeStyle = s.line; c.lineWidth = 0.0065; c.globalAlpha = 0.75; c.beginPath(); c.moveTo(0.508, 0.383); c.quadraticCurveTo(0.499, 0.374, 0.489, 0.380); c.stroke(); c.globalAlpha = 1; }
   mouth(c, s, e);
   if (s.scar) { c.strokeStyle = s.scar; c.lineWidth = 0.011; c.beginPath(); c.moveTo(0.735, 0.745); c.quadraticCurveTo(0.700, 0.60, 0.712, 0.415); c.stroke(); }
   if (s.paint) s.paint(c, e);
@@ -48,7 +53,7 @@ function face(c, s, e) {
 function eye(c, s, e, side) {                               // drawn for the +x side; x grows towards the ear
   const a = s.eyeW ?? 0.098, b = s.eyeH ?? 0.072, sl = s.slant ?? 0.10, o = e.open, line = s.lash || '#1c1420';
   if (o < 0.08) {                                           // closed: one curved lash line
-    c.strokeStyle = line; c.lineWidth = 0.017; c.beginPath(); c.moveTo(-a, -0.012); c.quadraticCurveTo(0, -b * 0.62, a * 1.05, 0.006); c.stroke();
+    c.strokeStyle = line; c.lineWidth = s.far ? 0.032 : 0.017; c.beginPath(); c.moveTo(-a, -0.012); c.quadraticCurveTo(0, -b * 0.62, a * 1.05, 0.006); c.stroke();
     c.lineWidth = 0.011; c.beginPath(); c.moveTo(a * 0.8, -0.012); c.lineTo(a * 1.24, -0.022); c.stroke(); return;
   }
   const top = (x0, dy) => { c.moveTo(-a, -b * 0.22 + dy * 0.4); c.bezierCurveTo(-a * 0.62, b * (0.95 * o) + dy, a * 0.42, b * (1.22 * o) + dy, a * 1.02, b * (0.28 + sl) * o + dy * 0.5); };
@@ -57,7 +62,7 @@ function eye(c, s, e, side) {                               // drawn for the +x 
   const r = s.iris ?? 0.056, ry = r * (s.irisTall ?? 1.22), ix = -0.006 + (s.lookX || 0) * side, iy = b * 0.10, g = c.createLinearGradient(0, iy + ry, 0, iy - ry);
   if (e.glow) { g.addColorStop(0, mixc(s.eye, '#ffffff', 0.35)); g.addColorStop(1, '#ffffff'); } else { g.addColorStop(0, s.eyeDark); g.addColorStop(0.42, s.eye); g.addColorStop(1, s.eyeLight); }
   c.fillStyle = g; c.beginPath(); c.ellipse(ix, iy, r, ry, 0, 0, 7); c.fill();
-  c.lineWidth = 0.0085; c.strokeStyle = e.glow ? s.eye : mixc(s.eyeDark, '#000000', 0.45); c.stroke();
+  c.lineWidth = s.far ? 0.018 : 0.0085; c.strokeStyle = e.glow ? s.eye : mixc(s.eyeDark, '#000000', 0.45); c.stroke();
   if (!e.glow) {
     c.fillStyle = mixc(s.eyeDark, '#000000', 0.6); const pr = r * 0.44 * (e.pupil || 1); c.beginPath(); c.ellipse(ix, iy + 0.004, s.slit ? pr * 0.42 : pr, ry * 0.50 * (e.pupil || 1) * (s.slit ? 1.3 : 1), 0, 0, 7); c.fill();
     c.globalAlpha = 0.55; c.fillStyle = s.eyeLight; c.beginPath(); c.ellipse(ix, iy - ry * 0.55, r * 0.62, ry * 0.26, 0, 0, 7); c.fill(); c.globalAlpha = 1;
@@ -69,12 +74,12 @@ function eye(c, s, e, side) {                               // drawn for the +x 
   c.moveTo(-a * 1.03, -b * 0.26); c.bezierCurveTo(-a * 0.66, b * 0.98 * o + lw * 0.55, a * 0.42, b * 1.24 * o + lw, a * 1.22, b * (0.42 + sl) * o + lw * 0.35);
   c.lineTo(a * 1.02, b * (0.20 + sl) * o); c.bezierCurveTo(a * 0.40, b * 1.18 * o - lw * 0.12, -a * 0.60, b * 0.90 * o - lw * 0.05, -a * 1.03, -b * 0.26); c.closePath(); c.fill();
   if (s.lashes) for (let i = 0; i < 3; i++) { const x = a * (0.70 + i * 0.17), y = b * (0.86 - i * 0.20) * o + lw * 0.4; c.beginPath(); c.moveTo(x - 0.012, y); c.quadraticCurveTo(x + 0.02, y + 0.010, x + 0.036, y + 0.032 - i * 0.006); c.quadraticCurveTo(x + 0.022, y + 0.002, x + 0.006, y - 0.008); c.fill(); }
-  c.strokeStyle = line; c.lineWidth = 0.0075; c.globalAlpha = 0.85; c.beginPath(); c.moveTo(a * 0.92, -b * 0.10); c.bezierCurveTo(a * 0.74, -b * 0.82 * (0.5 + 0.5 * o), a * 0.10, -b * 0.98 * (0.5 + 0.5 * o), -a * 0.28, -b * 0.88 * (0.5 + 0.5 * o)); c.stroke(); c.globalAlpha = 1;
-  c.strokeStyle = s.line; c.lineWidth = 0.0055; c.globalAlpha = 0.7; c.beginPath(); c.moveTo(-a * 0.55, b * 1.02 * o + 0.026); c.quadraticCurveTo(a * 0.30, b * 1.34 * o + 0.034, a * 1.0, b * 0.72 * o + 0.030); c.stroke(); c.globalAlpha = 1;
+  c.strokeStyle = line; c.lineWidth = s.far ? 0.015 : 0.0075; c.globalAlpha = 0.85; c.beginPath(); c.moveTo(a * 0.92, -b * 0.10); c.bezierCurveTo(a * 0.74, -b * 0.82 * (0.5 + 0.5 * o), a * 0.10, -b * 0.98 * (0.5 + 0.5 * o), -a * 0.28, -b * 0.88 * (0.5 + 0.5 * o)); c.stroke(); c.globalAlpha = 1;
+  if (!s.far) { c.strokeStyle = s.line; c.lineWidth = 0.0055; c.globalAlpha = 0.7; c.beginPath(); c.moveTo(-a * 0.55, b * 1.02 * o + 0.026); c.quadraticCurveTo(a * 0.30, b * 1.34 * o + 0.034, a * 1.0, b * 0.72 * o + 0.030); c.stroke(); c.globalAlpha = 1; }
 }
 function mouth(c, s, e) {
   const x = 0.5, y = s.mouthY ?? 0.262, w = s.mouthW ?? 0.052, L = s.line, dark = '#5b1524';
-  c.strokeStyle = L; c.lineWidth = 0.0095; c.beginPath();
+  c.strokeStyle = L; c.lineWidth = s.far ? 0.019 : 0.0095; c.beginPath();
   if (e.mouth === 'line') { c.moveTo(x - w, y); c.quadraticCurveTo(x, y - 0.010, x + w, y + 0.002); c.stroke(); }
   else if (e.mouth === 'firm') { c.moveTo(x - w * 0.9, y - 0.004); c.quadraticCurveTo(x, y + 0.012, x + w * 0.9, y - 0.004); c.stroke(); }
   else if (e.mouth === 'smile') { c.moveTo(x - w * 1.1, y + 0.012); c.quadraticCurveTo(x, y - 0.026, x + w * 1.1, y + 0.014); c.stroke(); }

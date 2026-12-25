@@ -1,0 +1,9 @@
+// npm run build -> dist/duel-arena-3d.html: the whole game (code, fighters, fonts) in one file that opens with a double-click.
+import esbuild from 'esbuild'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const loader = { '.bin': 'binary', '.json': 'json', '.woff2': 'dataurl', '.css': 'text' };
+export async function page({ entry = 'src/start.js', minify = true } = {}) {
+  const r = await esbuild.build({ entryPoints: [path.join(root, entry)], bundle: true, write: false, minify, format: 'iife', target: 'es2022', legalComments: 'none', loader, logLevel: 'error' });
+  return fs.readFileSync(path.join(root, 'src/index.html'), 'utf8').replace('/*GAME*/', () => r.outputFiles[0].text.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--'));
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) { fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); const f = path.join(root, 'dist/duel-arena-3d.html'), t = await page(); fs.writeFileSync(f, t); console.log(path.relative(process.cwd(), f), (Buffer.byteLength(t) / 1048576).toFixed(2), 'MB'); }

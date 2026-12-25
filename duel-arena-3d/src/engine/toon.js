@@ -52,7 +52,7 @@ void main(){
 // palette rows: 0 base+gloss, 1 shade+rim, 2 glow+kind (kind 1 = metal, 2 = hair, 3 = skin)
 const toonFrag = /* glsl */`
 #include <common>
-uniform sampler2D uPal, uFace; uniform vec3 uSun, uKey, uFill, uRimEast, uRimWest, uHeadPos, uFlash; uniform vec4 uFaceBox; uniform vec2 uFaceCell;
+uniform sampler2D uPal, uFace, uFaceFar; uniform vec3 uSun, uKey, uFill, uRimEast, uRimWest, uHeadPos, uFlash; uniform vec4 uFaceBox; uniform vec2 uFaceCell;
 uniform float uTime, uGlow, uFade; uniform mat3 uHeadInv; uniform vec4 uAura;
 flat varying float vMat; varying vec3 vN, vW, vInfo, vBind;
 ${SHADOW_GLSL}
@@ -83,7 +83,8 @@ void main(){
   if (skin && vInfo.y > .5) {                               // painted face, projected from the front
     vec2 q = (vBind.xy - uFaceBox.xy) / uFaceBox.zw;
     if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) {
-      vec4 f = texture2D(uFace, (q + uFaceCell) * vec2(.25, .5));
+      vec2 cell = (q + uFaceCell) * vec2(.25, .5); float px = 1. / max(length(dFdx(q)), length(dFdy(q)));   // how many pixels wide the face is
+      vec4 f = mix(texture2D(uFaceFar, cell), texture2D(uFace, cell), smoothstep(95., 175., px));
       float front = smoothstep(.55, .75, vInfo.y);
       base = mix(base, f.rgb, f.a * front); shade = mix(shade, f.rgb * vec3(.80,.74,.88), f.a * front); ink = f.a * front;
     }
@@ -153,6 +154,7 @@ const lineFrag = /* glsl */`
 uniform vec3 uFlash; uniform vec4 uAura; uniform float uFade; varying vec3 vCol, vW;
 ${FOG_GLSL}
 void main(){
+  if (distance(vW, cameraPosition) < .42) discard;           // no thick inside-out lines on an arm right in front of the eye
   if (uFade < 1. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > uFade) discard;
   vec3 c = mix(vCol, uAura.rgb * 1.6, uAura.a); c = airTint(c, vW, cameraPosition, .012);
   gl_FragColor = vec4(mix(c, uFlash * .0, step(.001, uFlash.r + uFlash.g + uFlash.b)), uAura.a * .5); }`;
@@ -181,7 +183,7 @@ export function paletteTexture(list) {
 }
 export function figureUniforms(pal, face) {   // one set per fighter, shared by its body and outline
   return {
-    uPal: { value: pal }, uFace: { value: face || null }, uFaceBox: { value: new THREE.Vector4(-0.1, 1.5, 0.2, 0.2) }, uFaceCell: { value: new THREE.Vector2(0, 0) },
+    uPal: { value: pal }, uFace: { value: face || null }, uFaceFar: { value: face?.far || face || null }, uFaceBox: { value: new THREE.Vector4(-0.1, 1.5, 0.2, 0.2) }, uFaceCell: { value: new THREE.Vector2(0, 0) },
     uHeadPos: { value: new THREE.Vector3(0, 1.65, 0) }, uHeadInv: { value: new THREE.Matrix3() },
     uFlash: { value: new THREE.Color(0, 0, 0) }, uAura: { value: new THREE.Vector4(1, 0.3, 0.1, 0) }, uGlow: { value: 1 }, uFade: { value: 1 },
   };

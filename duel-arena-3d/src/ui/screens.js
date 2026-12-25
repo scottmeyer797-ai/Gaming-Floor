@@ -8,7 +8,7 @@ export class Screens {
   clear() { this.root.replaceChildren(); }
   item(name, note, fn, first) { return h('button', { class: 'item', onclick: fn, 'data-first': first }, h('b', {}, name), h('span', {}, note)); }
   title(go, save) {
-    this.set(h('div', { class: 'screen title' }, h('div', { class: 'logo' }, h('div', { class: 'brush' }, '暁ノ線'), h('div', { class: 'name big' }, 'Dawnline'), h('div', { class: 'line' })),
+    this.set(h('div', { class: 'screen title' }, h('div', { class: 'logo' }, h('div', { class: 'brush' }, '暁ノ線'), h('div', { class: 'word big' }, 'Dawnline'), h('div', { class: 'line' })),
       h('p', { class: 'note' }, 'A duel arena on the front line: the free cities to the east, the demon lord to the west. 3D experiment, every name is a placeholder.'),
       h('div', { class: 'menu' }, save.rung > 0 && save.rung < 5 ? this.item('Continue', `Rung ${save.rung + 1} of 5, as ${ROSTER[save.who]?.name || 'Ren'}`, go.resume, true) : null, this.item('Ladder', 'Five duels, up to the demon lord’s champion', go.ladder, !(save.rung > 0 && save.rung < 5)), this.item('Single duel', 'Pick both fighters', go.single), this.item('Lesson', 'Old Alden teaches every move', go.lesson), this.item('How to play', 'Controls and rules on one page', go.help), this.item('Options', 'Difficulty, mouse, picture, sound', go.options))));
   }

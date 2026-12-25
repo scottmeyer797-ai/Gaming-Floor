@@ -19,9 +19,9 @@ export class Eye {
       if (this.first) {                                       // the head bobs less than the body does, and leans into the chosen side
         a.copy(me.head); a.y += 0.10; const low = f.act.name === 'dodge' || f.act.name === 'patch' || f.act.name === 'dead' || f.act.name === 'grab'; const tx = lerp(f.x, a.x, 0.62) + s * 0.10, tz = lerp(f.z, a.z, 0.62) + k * 0.10, ty = low ? a.y : lerp(this.h + 0.10, a.y, 0.35);
         b.set(tx + rx * this.lean[0] * 0.13, ty - Math.abs(this.lean[0]) * 0.03 + Math.min(0, this.lean[1]) * 0.05, tz + rz * this.lean[0] * 0.13); if (this.cut) this.pos.copy(b); else this.pos.lerp(b, 1 - Math.exp(-26 * dt));
-        c.set(lerp(f.x + s * 3, e.x, 0.9), foe.head.y - 0.30, lerp(f.z + k * 3, e.z, 0.9)); if (this.cut) this.look.copy(c); else this.look.lerp(c, 1 - Math.exp(-13 * dt)); fov = 74; roll = -this.lean[0] * 0.055;
+        c.set(lerp(f.x + s * 3, e.x, 0.9), foe.head.y - 0.36, lerp(f.z + k * 3, e.z, 0.9)); if (this.cut) this.look.copy(c); else this.look.lerp(c, 1 - Math.exp(-13 * dt)); fov = 64; roll = -this.lean[0] * 0.055;
       } else {
-        const back = 2.22 + clamp(dist - 2, 0, 5) * 0.14 + (f.running ? 0.35 : 0), side = 1.16 + clamp(2.2 - dist, 0, 1) * 0.12, up = this.h * 0.52 + 0.84 + clamp(dist - 3, 0, 4) * 0.03;
+        const near = 1 - clamp((dist - 1.4) / 1.8, 0, 1), back = lerp(2.26, 1.98, near) + clamp(dist - 2, 0, 5) * 0.14 + (f.running ? 0.35 : 0), side = lerp(1.18, 1.62, near), up = this.h * 0.52 + 0.86 + near * 0.10 + clamp(dist - 3, 0, 4) * 0.03;   // steps out to the side as they close, so your own back never hides the foe
         b.set(f.x - s * back + rx * side, up, f.z - k * back + rz * side); const r = Math.hypot(b.x, b.z); if (r > 11.9) { b.x *= 11.9 / r; b.z *= 11.9 / r; b.y += clamp(r - 11.9, 0, 2) * 0.35; }
         const q = lerp(0.95, 0.72, clamp((dist - 1.5) / 4, 0, 1)); c.set(lerp(f.x, e.x, q) + rx * (0.10 + this.lean[0] * 0.05), lerp(this.h, foe.head.y, 0.6) * 0.60 + 0.16, lerp(f.z, e.z, q) + rz * (0.10 + this.lean[0] * 0.05));
         if (this.cut) { this.pos.copy(b); this.look.copy(c); } else { this.pos.lerp(b, 1 - Math.exp(-9 * dt)); this.look.lerp(c, 1 - Math.exp(-11 * dt)); } fov = 50 - clamp(dist - 3, 0, 5) * 0.9;
