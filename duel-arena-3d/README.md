@@ -1,0 +1,66 @@
+# Duel arena 3D (experiment)
+
+A playable 3D anime version of the duel arena, made on 2026-12-24 as an experiment: Claude Opus 5.6 got the decisions
+in `docs/design_notes.md` and creative freedom, for the arena only. It is separate from the 2D version in `duel-arena/`.
+
+**To play:** double-click `dist/duel-arena-3d.html`. It opens in Chrome, Edge or Firefox on a PC. Nothing to install, no
+internet needed, no cost. Start with **Lesson** (old Alden teaches every move), then **Ladder** (five duels).
+
+| Do | Mouse and keyboard | Gamepad |
+|---|---|---|
+| Pick a weak spot | move the mouse | right stick |
+| Strike it | left click | RT |
+| Guard it | hold right click (or Q) | LT |
+| Feint | right click while your own strike winds up | LT |
+| Walk / sprint | W A S D / Shift | left stick / press it |
+| Sidestep, back step, slide forward / roll | Space / Shift + Space | A |
+| Kick (breaks a guard) | F | B |
+| Go for their sword | E | Y |
+| Bind wounds | hold R | X |
+| First or third person | V | press right stick |
+| Pause / sound off | Esc / M | Start |
+
+## What comes from Scott's decisions
+
+- Fixed fatal weak spots: heart, head, left ribs, right ribs, both thighs, and the back (only from behind).
+- The mouse aims, a button strikes; the defender has to guard the right spot in time. Feints work.
+- Wounds start a bleed-out clock, more wounds run it faster. The heart kills at once, with no last stand.
+- Binding wounds takes a few seconds and leaves you open. Back steps, sidesteps, slides and rolls.
+- Stamina slows you down and never reaches zero. Blocking wears the blade.
+- Armour covers a spot, weakens, then the next hit lands clean (here: one heart plate each).
+- About 1 block in 100 costs you the sword, more when tired. Disarm: 30% on a fresh opponent, 70% on an exhausted one.
+- Bare hands when disarmed; walk over the sword to pick it up. Last stand: once, ten seconds, stronger and faster.
+- Human, elf, dwarf and orc; thin, long and great swords. The demon lord's land lies west, the free cities east.
+- The level advantage is capped at 20%. A perfect block staggers any level.
+
+## What I made up (change anything)
+
+- The name Dawnline, the six fighters, their names, looks and lines, the ladder and the ranks.
+- All numbers: speeds, damage, stamina costs. They sit together in `src/game/rules.js`.
+- The heart is the slowest strike; a guard raised at the last moment is a "perfect block"; a kick breaks a guard.
+- Third person is the starting camera, first person is one key away, because the camera is still undecided.
+
+Not in here yet: shields, bows, magic, more than two fighters, online play. No token, no money, nothing is sent anywhere.
+
+## For whoever builds on it
+
+```
+npm install
+npm test          # 21 checks of the fight rules, no graphics needed
+npm run build     # writes dist/duel-arena-3d.html
+```
+
+- `src/game/` the fight: rules, duel, computer opponent. No graphics, so it can be tested and later run on a server.
+- `src/char/` fighters: skeleton, poses, cloth and hair, faces, weapons. `src/world/` arena, sky, floor, effects.
+- `src/play/` camera, input, on-screen display, lesson, one match. `src/ui/` menus. `src/engine/` drawing and sound.
+- `tools/` sculpts the fighters (`npm run bake` writes `src/assets/`), cuts the fonts, builds the page and takes test pictures.
+  Every model, picture and sound is made by code in this folder. Nothing was downloaded except three.js and three fonts.
+- Options and ladder progress are kept by the browser on that PC.
+
+three.js is under the MIT licence. Reggae One, Yuji Boku and Saira Extra Condensed are under the SIL Open Font License; the
+notices are at the end of the built page. "Saira" is a reserved name for the unchanged font, so check that before publishing.
+
+## Not checked
+
+Built and tested on a machine without a graphics card: every screen, the whole lesson and all five duels run without
+errors there. Frame rate on a real PC, how the fight feels in the hand, how it sounds, and a real gamepad still need a person.
