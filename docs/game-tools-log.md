@@ -22,6 +22,8 @@ Placeholder art first, anime art once combat is fun. No voice lines in the game.
 | Blender MCP ([official](https://projects.blender.org/lab/blender_mcp), [community](https://github.com/ahujasid/mcp-for-blender)) | Later | Free. Community one is GPL 3+. | Useful when art moves past code-made models. |
 | [NVIDIA Audio2Face-3D](https://github.com/NVIDIA/Audio2Face-3D) | Skip | SDK and UE plugin MIT, models under NVIDIA Open Model License. | Lip sync for voice lines, which the game has none of. Built for NVIDIA cards (the SDK lists a CPU fallback). |
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) | Try when music is wanted | Free, MIT. Runs locally. | Lowest tier (6 GB or less) offloads to CPU; Intel XPU and CPU are listed as supported. Speed on this PC is unknown. |
+| [SpannerCG](https://github.com/cloudspannerecosystem/spannercg) | Skip | Free code, MIT. Shared mode needs a paid Google Cloud Spanner instance. | Google's code map for coding agents, not a game tool. Aimed at teams with many repos; ours are small. |
+| [Open-Higgsfield](https://github.com/Anil-matcha/Open-Generative-AI) (now Open-Generative-AI, unconfirmed) | Skip | App free, MIT. Most generation needs a paid Muapi.ai key. | AI image and video studio. Local video needs an NVIDIA or AMD card, which this PC lacks. |
 
 ## Notes for whoever tries one
 
@@ -36,3 +38,9 @@ Placeholder art first, anime art once combat is fun. No voice lines in the game.
   plain scripts and no MCP server.
 - **ACE-Step:** use only the repo or its linked project page; the README warns of fake lookalike sites. The authors ask
   users to check output for originality and disclose AI use, which matters for posted videos. Download size not stated.
+- **SpannerCG:** local mode runs Spanner Omni in Docker; the example gives it 4 CPUs at about 4 GB each, roughly all of
+  this PC's memory. Whether Omni is free was not confirmed.
+- **Open-Higgsfield:** several projects share the name (also [synvia-corp](https://github.com/synvia-corp/Open-Higgsfield),
+  [TechBeme](https://github.com/TechBeme/open-higgsfield)); ask which the video meant before using one. Model licences
+  can be stricter than the app's. The project says it has no content filters. Local image models (SD 1.5, SDXL) might
+  run on this PC, slowly (untested).
