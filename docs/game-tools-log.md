@@ -44,3 +44,19 @@ Placeholder art first, anime art once combat is fun. No voice lines in the game.
   [TechBeme](https://github.com/TechBeme/open-higgsfield)); ask which the video meant before using one. Model licences
   can be stricter than the app's. The project says it has no content filters. Local image models (SD 1.5, SDXL) might
   run on this PC, slowly (untested).
+
+## Engine libraries, second video (checked 2026-12-25, nothing installed)
+
+The video named 5 of its 10 tools. It assumes Godot or a native engine; the game runs in the browser.
+
+| Tool | Verdict | Licence | In a browser game |
+|---|---|---|---|
+| [Jolt Physics](https://github.com/jrouwe/JoltPhysics) | **Keep, later** | Free, MIT | [JoltPhysics.js](https://github.com/jrouwe/JoltPhysics.js) runs it in the browser. For ragdolls, debris, things knocked about. |
+| [Recast Navigation](https://github.com/isaac-mason/recast-navigation-js) (browser port) | **Keep, later** | Free, MIT | Path finding and crowds, with a three.js package. Needed once there are bigger levels and many NPCs, not for a duel. |
+| [Effekseer](https://github.com/effekseer/EffekseerForWebGL) (heard as "Effects Here", unconfirmed) | **Keep, later** | Free, MIT | Combat and magic effects; its web runtime works with three.js. |
+| [Terrain3D](https://github.com/TokisanGames/Terrain3D) | Not kept | Free, MIT | Godot 4 only. Look again only if the game moves to Godot. |
+| [Voxel Tools](https://github.com/Zylann/godot_voxel) | Not kept | Free, MIT | Godot 4 only. Same. |
+
+- **Jolt:** real physics does not by itself make movement look like a big-budget game; that comes mostly from animation.
+  The duel's hit rules are kept separate from graphics, so physics would be for looks.
+- **For the 2D Phaser version:** none of these is needed; Phaser has its own particles.
