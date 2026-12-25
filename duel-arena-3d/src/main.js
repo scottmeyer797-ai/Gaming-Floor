@@ -55,7 +55,7 @@ export class App {
     this.screens.pick(cfg, { ladder, rung: s.rung, change: (c, same) => { if (c.difficulty !== this.opts.difficulty) { this.opts.difficulty = c.difficulty; this.apply('difficulty', c.difficulty); } if (!same) this.pose(c); }, back: () => this.title(), start: () => { s.who = cfg.me; s.weapon = cfg.meWeapon; store.set('save', s); if (!ladder) this.single = { foe: cfg.foe, foeWeapon: cfg.foeWeapon }; this.input.lock(); this.start(cfg); } });
   }
   pose(c) {
-    this.stage.sun(0.50, 0.62, -0.60); this.swap(new Match(this.g, { who: c.me, weapon: c.meWeapon }, { who: c.foe, weapon: c.foeWeapon }, { quiet: true, active: false })); const m = this.match, cam = new THREE.Vector3(0, 1.75, -5.2); m.f.forEach((f, i) => { f.x = i ? -1.62 : 1.62; f.z = 0; f.yaw = PI + (i ? -0.42 : 0.42) * -1; }); m.actors.forEach((a, i) => { a.eyesOn = cam; for (let k = 0; k < 40; k++) a.update(1 / 40, m.actors[1 - i]); });
+    this.stage.sun(0.50, 0.62, -0.60); this.swap(new Match(this.g, { who: c.me, weapon: c.meWeapon }, { who: c.foe, weapon: c.foeWeapon }, { quiet: true, active: false })); const m = this.match, cam = new THREE.Vector3(0, 1.75, -5.2); m.f.forEach((f, i) => { f.x = i ? -1.04 : 1.04; f.z = 0; f.yaw = PI + (i ? -0.42 : 0.42) * -1; }); m.actors.forEach((a, i) => { a.eyesOn = cam; for (let k = 0; k < 40; k++) a.update(1 / 40, m.actors[1 - i]); });
     this.eye.stage((t, pos, look) => { pos.set(Math.sin(t * 0.35) * 0.10, 1.32, -5.25); look.set(0, 0.60, 0); return 34; });
   }
 

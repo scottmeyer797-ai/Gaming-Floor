@@ -66,12 +66,15 @@ const LOOKS = {
   alden:   { steel: ['#d6dbe0', '#7f889c'], dark: ['#a9b0ba', '#5c6580'], edge: ['#f2f5f8', '#99a3b8'], gold: ['#b9a27a', '#6f5a4a'], grip: ['#6b4a30', '#38222a'], gem: ['#4f7d5b', '#24453f'] },
   herald:  { steel: ['#4a3a55', '#241a33'], dark: ['#2d2238', '#150e20'], edge: ['#ff5a4f', '#c0202f'], gold: ['#7d2a38', '#3c1024'], grip: ['#1f1826', '#0f0a16'], gem: ['#ff4a3a', '#ff2a2a'] },
 };
-const cache = {};
+const cache = {}, shades = {};
+function shade(L, curve) { const y0 = 0.05, G = new THREE.CylinderGeometry(0.021, 0.027, L - y0, 6, 5).translate(0, (L + y0) / 2, 0), p = G.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + curve * ((p.getY(i) - y0) / (L - y0)) ** 2); return G; }
 export class Sword {
   constructor(weapon, id, look) {
     const c = LOOKS[look] || LOOKS.ren, glow = look === 'herald';
     const [G, H] = cache[id] ||= SHAPES[id](weapon.blade).done(), pal = ['steel', 'dark', 'gold', 'grip', 'gem', 'edge'].map(k => ({ c: c[k][0], s: c[k][1], kind: k === 'grip' || k === 'gem' ? '' : 'metal', gloss: k === 'grip' ? 0.1 : 1, rim: 0.7, glow: glow && (k === 'edge' || k === 'gem') ? '#c81e28' : undefined }));
     this.u = figureUniforms(paletteTexture(pal)); this.group = new THREE.Group(); this.length = weapon.blade; this.id = id;
-    const a = new THREE.Mesh(G, toonMaterial(this.u, { side: THREE.DoubleSide })), l = new THREE.Mesh(H, lineMaterial(this.u, 1.9)); a.layers.enable(1); a.frustumCulled = l.frustumCulled = false; this.group.add(a, l);
+    const a = new THREE.Mesh(G, toonMaterial(this.u, { side: THREE.DoubleSide })), l = new THREE.Mesh(H, lineMaterial(this.u, 1.9)); a.frustumCulled = l.frustumCulled = false; this.group.add(a, l);
+    // the shadow comes from a slightly thicker blade that only the sun sees: a real edge is too thin for the shadow picture and breaks into dots
+    a.layers.enable(1); const k = new THREE.Mesh(shades[id] ||= shade(weapon.blade, id === 'thin' ? -0.075 : 0), a.material); k.layers.set(1); k.frustumCulled = false; this.group.add(k);
   }
 }

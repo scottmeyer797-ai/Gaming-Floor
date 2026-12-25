@@ -1,4 +1,4 @@
-// The duelling floor: paved rings around a six-pointed emblem, one medallion per element, burnt and cracked towards the demon side.
+// The duelling floor: paved rings around a compass emblem, one medallion per element, burnt and cracked towards the demon side.
 // Joints and lines are computed, not painted, so they stay sharp up close. A second small texture remembers blood and scuffs.
 import * as THREE from 'three';
 import { world, SHADOW_GLSL, FOG_GLSL } from '../engine/toon.js';
@@ -43,7 +43,6 @@ export function makeFloor(signs, marks) {
   const m = new THREE.ShaderMaterial({ uniforms: { ...world, ...skyUniforms, uSigns: { value: signs }, uMarks: { value: marks }, uBlood: { value: new THREE.Color('#a80f20') }, uElem: { value: ELEMENTS.map(e => new THREE.Color(e.c[1])) }, uAwake: { value: 0.35 } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 vW; uniform sampler2D uSigns, uMarks; uniform vec3 uKey, uFill, uBlood, uSun, uElem[6]; uniform float uTime, uAwake; ${SHADOW_GLSL} ${FOG_GLSL} ${SKY_GLSL} ${NOISE}
-    float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0., 1.)); }
     float shatter(vec2 x){ vec2 n = floor(x), f = fract(x), mg, mr; float md = 8.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), o = vec2(h21(n + g), h21(n + g + 31.)) * .9, r = g + o - f; float d = dot(r, r); if (d < md) { md = d; mr = r; mg = g; } } md = 8.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = mg + vec2(i, j), o = vec2(h21(n + g), h21(n + g + 31.)) * .9, r = g + o - f; if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(.5 * (mr + r), normalize(r - mr))); } return md; }   // distance to the nearest crack between broken pieces
     void main(){
       vec2 p = vW.xz; float r = length(p), a = atan(p.y, p.x), px = length(fwidth(p)) * .7, glow = 0.; vec3 V = normalize(cameraPosition - vW);
@@ -73,12 +72,18 @@ export function makeFloor(signs, marks) {
         if (g > .5) { base = mix(base, gold, g); sh = mix(sh, goldS, g); inlay = true; }
         int e = int(idx + .5); vec3 ec = e == 0 ? uElem[0] : e == 1 ? uElem[1] : e == 2 ? uElem[2] : e == 3 ? uElem[3] : e == 4 ? uElem[4] : uElem[5]; float pulse = uAwake * (.8 + .2 * sin(uTime * 2.2 + idx)); base = mix(base, ec, sg); sh = mix(sh, ec * .75, sg); glow = sg * pulse;
       }
-      // the emblem: sun and moon inside a six-pointed star
-      if (r < 2.16) {
-        base = mix(vec3(.50, .43, .57), vec3(.56, .48, .62), step(.5, n2(p * 1.8))); sh = vec3(.29, .22, .38); ink = LINE(crack, .003) * .4; float s = 9.;
-        for (int i = 0; i < 6; i++) { float A = float(i) * 1.0471976 + .5236, B = A + 2.0943951; s = min(s, seg(p, vec2(cos(A), sin(A)) * 1.72, vec2(cos(B), sin(B)) * 1.72)); }
-        float star = abs(s - .030) ; ln = max(max(LINE(s, .022), LINE(r - 1.80, .030)), LINE(r - .86, .020)); float rays = abs(fract(a * 5.7296) - .5) * r / 5.7296; ln = max(ln, LINE(rays, .010) * step(1.86, r) * step(r, 2.0));
-        if (r < .80) { bool sun = p.x > 0.; float ray = .50 + .16 * step(.5, fract(a * 2.5465 + .25)); if (sun && r < ray) { ln = 1.; } if (!sun && r < .60 && length(p - vec2(.10, 0.)) > .44) { base = vec3(.72, .13, .20); sh = vec3(.40, .06, .18); ink = 0.; } else if (r < .80 && ln < .5) { base = sun ? vec3(.36, .42, .68) : vec3(.20, .12, .26); sh = base * .6; } ln = max(ln, LINE(p.x, .010) * step(r, .8)); }
+      // the emblem: a compass with one point for each element; in the middle the sun, golden to the east and eclipsed to the west
+      if (r < 2.16) {                                          // every edge fades over one pixel, or it would show as stairs
+        #define IN(d) clamp(.5 + (d) / px, 0., 1.)
+        base = mix(vec3(.50, .43, .57), vec3(.56, .48, .62), step(.5, n2(p * 1.8))); sh = vec3(.29, .22, .38); ink = LINE(crack, .003) * .4;
+        float ka = (floor(mod(a + 6.28318, 6.28318) / 1.0471976) + .5) * 1.0471976; vec2 u = vec2(cos(ka), sin(ka)); float al = dot(p, u), ac = dot(p, vec2(-u.y, u.x));
+        float kite = min((al < 1.08 ? mix(.06, .19, (al - .84) / .24) : mix(.19, 0., (al - 1.08) / .68)) - abs(ac), al - .84), point = IN(kite), rays = abs(fract(a * 5.7296) - .5) * r / 5.7296, disc = IN(.80 - r);
+        ln = max(max(LINE(r - 1.80, .030), LINE(r - .86, .020)), LINE(rays, .010) * step(1.86, r) * step(r, 2.0)); ln = max(ln, max(LINE(r - 1.32, .009), LINE(r - 1.40, .009)) * (1. - point)); ln = max(ln, max(LINE(kite, .012), IN(min(kite, ac))));
+        base = mix(base, vec3(.27, .20, .36), point); sh = mix(sh, vec3(.17, .12, .24), point);
+        if (r < .84) {
+          float east = IN(p.x), q = fract(a * 2.5465 + .25), ray = (.25 - abs(q - .75)) / 2.5465 * r, sun = max(IN(.50 - r), IN(min(.66 - r, ray))) * east, c = fract(a * 2.5465 + (r - .5) * 1.6), thorn = (.42 * (1. - (r - .48) / .24) - abs(c - .5)) / 2.5465 * r, fire = max(IN(min(.51 - r, r - .40)), IN(min(thorn, r - .45))) * (1. - east);
+          vec3 half_ = mix(vec3(.25, .13, .25), vec3(.36, .42, .68), east); half_ = mix(half_, vec3(.09, .04, .11), IN(.41 - r) * (1. - east)); base = mix(mix(base, half_, disc), vec3(.80, .14, .20), fire); sh = mix(mix(sh, half_ * .6, disc), vec3(.46, .07, .18), fire); ink *= 1. - disc; ln = max(ln * (1. - disc), max(sun, LINE(p.x, .010) * disc));
+        }
         if (ln > .02) { base = mix(base, gold, ln); sh = mix(sh, goldS, ln); inlay = ln > .5; ink *= 1. - ln; }
       }
       float rings = max(max(LINE(r - 2.10, .045), LINE(r - 6.90, .035)), max(LINE(r - 8.14, .035), LINE(r - 9.92, .055))); if (rings > .02) { base = mix(base, gold, rings); sh = mix(sh, goldS, rings); inlay = rings > .5; ink *= 1. - rings; }
