@@ -28,16 +28,21 @@ txt=["So I've been making a sword fighting game with AI","This was the first ver
 cut=[[4,8,10],[5,9],[4,6],[3,8],[2,5],[5,7,11,17],[4,8,12,15],[3,7,11,12],[5]]
 m=WhisperModel("small.en",compute_type="int8",cpu_threads=4);R=48000
 src=open("/tmp/hf/mine/index.html").read();sfx={n:resample_poly(sf.read(f"/tmp/om/{n}.wav",always_2d=True)[0],R,sf.info(f"/tmp/om/{n}.wav").samplerate) for n,_,_ in SFX}
-for v in ("2","3","13"):
+import sys
+for v in (sys.argv[1:] or ("2","3","13")):
     o=np.zeros(int(T*R));G=[]
     for i,p in enumerate(P):
-        best=None
+        # longest take that fits its shot; if none fits, the shortest one sped up a little
+        c=[];room=(P+[T])[i+1]-p-.13
         for q in (1,2):
             f=f"/tmp/s6/{v}-{i}-{q}.wav"
             if not os.path.exists(f):continue
             x,sr=sf.read(f);e=np.sqrt(np.convolve(x**2,np.ones(480)/480,"same"));on=np.where(e>e.max()*.015)[0]
-            x=x[max(0,on[0]-700):on[-1]+1800]
-            if best is None or len(x)>len(best):best=x
+            c.append(x[max(0,on[0]-700):on[-1]+1800])
+        c.sort(key=len);ok=[x for x in c if len(x)/sr<=room];best=ok[-1] if ok else c[0]
+        if not ok:
+            r=len(best)/sr/room;assert r<1.13,(v,i,r);print("sped up",v,i,round(r,2))
+            sf.write("/tmp/s6/_a.wav",best,sr);sp.check_call(["ffmpeg","-v","error","-y","-i","/tmp/s6/_a.wav","-af",f"atempo={r:.4f}","/tmp/s6/_b.wav"]);best=sf.read("/tmp/s6/_b.wav")[0]
         x=best*.08/np.sqrt(np.mean(best[abs(best)>.01]**2));n=240;x[:n]*=np.linspace(0,1,n);x[-n:]*=np.linspace(1,0,n)
         w=[z.start for g in m.transcribe(resample_poly(x,2,3).astype("f4"),word_timestamps=True)[0] for z in g.words];X=txt[i].split();assert len(w)==len(X),(v,i,len(w))
         nxt=(P+[T])[i+1];t0=p+(.1 if i==0 else .06);assert t0+len(x)/sr<nxt+.05,(v,i)
