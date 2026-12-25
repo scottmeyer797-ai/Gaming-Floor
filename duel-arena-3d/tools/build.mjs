@@ -2,8 +2,10 @@
 import esbuild from 'esbuild'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const loader = { '.bin': 'binary', '.json': 'json', '.woff2': 'dataurl', '.css': 'text' };
+// the notices that three.js and the fonts ask to travel with every copy
+const notices = () => { const read = p => fs.readFileSync(path.join(root, 'node_modules', p, 'LICENSE'), 'utf8').trim(), fonts = ['reggae-one', 'yuji-boku', 'saira-extra-condensed'].map(f => read('@fontsource/' + f)); return ['This page contains three.js and three fonts (Reggae One, Yuji Boku, Saira Extra Condensed), the fonts cut down to the characters used here.', 'three.js: ' + read('three'), ...fonts.map(t => t.split('\n')[0]), fonts[0].slice(fonts[0].indexOf('SIL OPEN FONT LICENSE'))].join('\n\n').replace(/-{2,}/g, ''); };
 export async function page({ entry = 'src/start.js', minify = true } = {}) {
   const r = await esbuild.build({ entryPoints: [path.join(root, entry)], bundle: true, write: false, minify, format: 'iife', target: 'es2022', legalComments: 'none', loader, logLevel: 'error' });
-  return fs.readFileSync(path.join(root, 'src/index.html'), 'utf8').replace('/*GAME*/', () => r.outputFiles[0].text.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--'));
+  return fs.readFileSync(path.join(root, 'src/index.html'), 'utf8').replace('/*GAME*/', () => r.outputFiles[0].text.replaceAll('</script', '<\\/script').replaceAll('<!--', '<\\!--')).replace('</body>', () => `<!--\n${notices()}\n-->\n</body>`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) { fs.mkdirSync(path.join(root, 'dist'), { recursive: true }); const f = path.join(root, 'dist/duel-arena-3d.html'), t = await page(); fs.writeFileSync(f, t); console.log(path.relative(process.cwd(), f), (Buffer.byteLength(t) / 1048576).toFixed(2), 'MB'); }

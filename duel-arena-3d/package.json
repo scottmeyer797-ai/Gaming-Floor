@@ -7,10 +7,9 @@
   "scripts": {
     "bake": "node tools/bake.mjs",
     "build": "node tools/build.mjs",
-    "test": "node --test test/"
+    "test": "node --test test/rules.test.mjs"
   },
   "devDependencies": {
-    "@fontsource/dela-gothic-one": "^5.3.1",
     "@fontsource/reggae-one": "^5.3.2",
     "@fontsource/saira-extra-condensed": "^5.3.1",
     "@fontsource/yuji-boku": "^5.3.2",

@@ -4,11 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dawnline: the duel arena</title>
-<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #150b1c; color: #fbf3e4; } .load { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #150b1c; font: 700 20px "Arial Narrow", Arial, sans-serif; z-index: 9; transition: opacity .5s; } .load b { display: block; font-size: 44px; letter-spacing: .2em; text-transform: uppercase; } .load p { color: #cdbdd2; max-width: 30em; }</style>
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #150b1c; color: #fbf3e4; } .load { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #150b1c; font: 700 20px "Arial Narrow", Arial, sans-serif; z-index: 9; transition: opacity .5s; } .load b { display: block; font-size: 44px; letter-spacing: .2em; text-transform: uppercase; } .load p { color: #cdbdd2; max-width: 30em; } #trouble { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 10px 16px; background: #7a1020; color: #fff; font: 600 15px Arial, sans-serif; user-select: text; }</style>
 </head>
 <body>
-<div class="load"><div><b>Dawnline</b><p>Building the arena</p></div></div>
+<div class="load"><div><b>Dawnline</b><p>Building the arena. The first start is the slowest.</p></div></div>
 <noscript><div class="load"><div><b>Dawnline</b><p>This game needs JavaScript turned on.</p></div></div></noscript>
+<script>
+// If something breaks it is written on the page, so nobody needs developer tools to report it.
+window.trouble = t => { const d = document.getElementById('trouble') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'trouble' })); d.textContent ||= 'Something went wrong. Please send Claude this line: ' + String(t).replace(/\s+/g, ' ').slice(0, 400); };
+addEventListener('error', e => trouble(e.message + ' ' + (e.error?.stack || '').split('\n').slice(1, 3).join(' ').replace(/file:\S*\//g, '')));
+addEventListener('unhandledrejection', e => { if (!/NotAllowed|Abort|Security|NotSupported|InvalidState/.test(e.reason?.name)) trouble(e.reason?.stack || e.reason); });
+</script>
 <script>/*GAME*/</script>
 </body>
 </html>

@@ -4,19 +4,20 @@ import * as THREE from 'three';
 import { world, depthMaterial } from './toon.js';
 const quadVert = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 const pass = (frag, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader: quadVert, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, ...o });
-const TIERS = [                                             // best first
-  { scale: 1.5, msaa: 4, shadow: 2048 }, { scale: 1.25, msaa: 4, shadow: 2048 }, { scale: 1, msaa: 4, shadow: 2048 }, { scale: 1, msaa: 2, shadow: 1024 },
-  { scale: 0.82, msaa: 2, shadow: 1024 }, { scale: 0.68, msaa: 0, shadow: 1024 }, { scale: 0.55, msaa: 0, shadow: 512 },
+const TIERS = [                                             // best first; scale: against the screen's own pixels, max: never more than this many million pixels
+  { scale: 1.5, max: 5, msaa: 4, shadow: 2048 }, { scale: 1.25, max: 3.7, msaa: 4, shadow: 2048 }, { scale: 1, max: 2.6, msaa: 4, shadow: 2048 }, { scale: 1, max: 2.1, msaa: 2, shadow: 1024 },
+  { scale: 0.82, max: 1.5, msaa: 2, shadow: 1024 }, { scale: 0.68, max: 1, msaa: 0, shadow: 1024 }, { scale: 0.55, max: 0.7, msaa: 0, shadow: 512 },
 ];
 
 export class Stage {
   constructor(canvas, o = {}) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.keep });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.setClearColor(0, 0); r.info.autoReset = false;
+    r.debug.onShaderError = (gl, p, v, f) => { const t = [v, f].map(x => gl.getShaderInfoLog(x)).join(' ') + gl.getProgramInfoLog(p); console.error('shader', t); window.trouble?.('shader: ' + t); };
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.camera = new THREE.PerspectiveCamera(50, 1, 0.06, 400);
     this.sunCam = new THREE.OrthographicCamera(-13.5, 13.5, 13.5, -13.5, 1, 60); this.sunCam.layers.set(1); this.sun();
     this.depthMat = depthMaterial(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad); this.quadCam = new THREE.Camera();
-    this.tier = o.tier ?? 0; this.auto = o.auto ?? true; this.slow = 0; this.times = [];
+    this.tier = o.tier ?? 0; this.auto = o.auto ?? true; this.rest();
     this.fx = {                                               // everything a fight can do to the whole picture
       tScene: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() }, uTime: world.uTime, uBloom: { value: 1 }, uSpeed: { value: 0 }, uFocus: { value: new THREE.Vector2(0.5, 0.5) }, uSpeedInk: { value: new THREE.Color(1, 1, 1) },
       uVignette: { value: 0.32 }, uVigCol: { value: new THREE.Color(0.10, 0.03, 0.10) }, uSat: { value: 1 }, uTint: { value: new THREE.Vector4(1, 0.1, 0.1, 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) },
@@ -33,10 +34,13 @@ export class Stage {
   // where the light comes from; menus turn it so faces are lit
   sun(x = 0.70, y = 0.62, z = 0.34) { world.uSun.value.set(x, y, z).normalize(); this.sunCam.position.copy(world.uSun.value).multiplyScalar(30); this.sunCam.lookAt(0, 0, 0); this.sunCam.updateMatrixWorld(true); }
   get quality() { return TIERS[this.tier]; }
-  setTier(n) { n = Math.max(0, Math.min(TIERS.length - 1, n)); if (n === this.tier) return; this.tier = n; this.resize(this.w, this.h); }
+  setTier(n) { n = Math.max(0, Math.min(TIERS.length - 1, n)); this.rest(); if (n === this.tier) return; this.tier = n; this.resize(this.w, this.h); }
+  // picture size of a quality step on this screen
+  pixels(n) { const q = TIERS[n], k = Math.min(q.scale < 1 ? q.scale : Math.min(window.devicePixelRatio || 1, q.scale), Math.sqrt(q.max * 1e6 / (this.w * this.h))); return [Math.max(2, Math.round(this.w * k)), Math.max(2, Math.round(this.h * k))]; }
+  // the next step down that really changes something here (on an ordinary screen the first ones are all the same)
+  lower(n) { const id = i => this.pixels(i).join() + TIERS[i].msaa + TIERS[i].shadow, now = id(n); while (n < TIERS.length - 1 && id(n) === now) n++; return n; }
   resize(w, h) {
-    this.w = w; this.h = h; const q = this.quality, k = q.scale < 1 ? q.scale : Math.min(window.devicePixelRatio || 1, q.scale);
-    this.r.setPixelRatio(1); const W = Math.max(2, Math.round(w * k)), H = Math.max(2, Math.round(h * k)); this.r.setSize(W, H, false); this.W = W; this.H = H;
+    this.w = w; this.h = h; const q = this.quality, [W, H] = this.pixels(this.tier); this.r.setPixelRatio(1); this.r.setSize(W, H, false); this.W = W; this.H = H;
     this.r.domElement.style.width = w + 'px'; this.r.domElement.style.height = h + 'px';
     this.main?.dispose(); this.main = new THREE.WebGLRenderTarget(W, H, { samples: q.msaa, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.chain?.forEach(t => t.dispose()); this.chain = [2, 4, 8, 16, 32].map(d => new THREE.WebGLRenderTarget(Math.max(2, W / d | 0), Math.max(2, H / d | 0), { type: THREE.HalfFloatType, depthBuffer: false }));
@@ -59,11 +63,17 @@ export class Stage {
     for (let i = c.length - 1; i > 0; i--) { this.upMat.uniforms.t.value = c[i].texture; this.upMat.uniforms.px.value.set(0.5 / c[i].width, 0.5 / c[i].height); this.upMat.uniforms.k.value = 0.8; this.draw(this.upMat, c[i - 1]); }
     this.draw(this.finalMat, null);
   }
-  // call once per frame with the real time since the last one; steps quality down when frames stay slow
+  // forget the measured frames; the first ones after a change are slow and do not count
+  rest() { this.times = []; this.sum = 0; this.skip = 6; this.slow = 0; }
+  // call once per frame with the real time since the last one; steps quality down while frames stay slow
   watch(ms) {
-    if (!this.auto || ms > 250) return; this.times.push(ms); if (this.times.length < 45) return;
-    const m = this.times.sort((a, b) => a - b)[22]; this.times = []; this.ms = m;
-    if (m > 21.5) { if (++this.slow >= 2 && this.tier < TIERS.length - 1) { this.setTier(this.tier + (m > 34 ? 2 : 1)); this.slow = 0; } } else this.slow = 0;
+    if (!this.auto || this.settled || ms > 400) return; if (this.skip > 0) { this.skip--; return; }
+    this.times.push(ms); this.sum += ms; if (this.times.length < 45 && (this.sum < 1000 || this.times.length < 8)) return;
+    const m = this.times.sort((a, b) => a - b)[this.times.length >> 1]; this.times = []; this.sum = 0; this.ms = m;
+    if (m < 21.5) { this.slow = 0; this.tried = null; return; } if (++this.slow < 2 && m < 34) return;
+    this.tried ||= { tier: this.tier, ms: m, steps: 0 };                                  // a battery saver or a slow processor also lowers the frame rate; then a worse picture is no help
+    if (this.tried.steps === 2 && m > this.tried.ms * 0.88) { this.settled = true; return this.setTier(this.tried.tier); } if (this.tried.steps === 2) this.tried = { tier: this.tier, ms: m, steps: 0 };
+    const n = this.lower(this.tier); if (n === this.tier) return; this.tried.steps++; this.setTier(m > 50 ? this.lower(n) : n);
   }
 }
 

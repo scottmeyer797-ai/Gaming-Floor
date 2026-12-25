@@ -12,7 +12,7 @@ export function portraits(stage) {
   for (const who of Object.keys(ASSETS)) {
     const s = new THREE.Scene(), m = new Model(ASSETS[who]); s.add(m.group); s.updateMatrixWorld(true); const M = m.meta.meta || m.meta, e = M.eye || [0, 1.62, 0.1], k = (M.headR || 0.1) / 0.1; m.u.uHeadPos.value.set(...(M.headCenter || e)); m.u.uHeadInv.value.identity(); m.u.uFade.value = 1;
     const shot = (look, dx, dy, d, az, W, H, fov) => { m.look(look); cam.fov = fov; const a = az * Math.PI / 180; cam.position.set(e[0] + dx + Math.sin(a) * d * k, e[1] + dy * k + 0.01, e[2] + Math.cos(a) * d * k); cam.lookAt(e[0] + dx, e[1] + dy * k, e[2] - 0.06); return snap(s, W, H); };
-    out[who] = shot('focus', 0, 0.015, 1.25, 24, 256, 256, 20); out[who + ':eyes'] = shot('fury', 0, 0.004, 1.0, who === 'herald' ? 8 : 12, 1024, 300, 5.2); m.skeleton.dispose();
+    out[who] = shot('focus', 0, 0.015, 1.25, 24, 256, 256, 20); out[who + ':eyes'] = shot('fury', 0, 0.004, 1.0, who === 'herald' ? 8 : 12, 1024, 300, 5.2); m.skeleton.dispose(); m.u.uPal.value.dispose();
   }
   world.uRes.value.copy(res); world.uShadowOn.value = on; return out;
 }
