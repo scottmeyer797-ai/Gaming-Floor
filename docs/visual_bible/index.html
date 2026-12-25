@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game visual bible</title>
+<meta name="claude:search" content="A scrollable visual bible for an anime duel game: art style options, character sheets, size comparison and short motion clips. Each item can be approved or sent back to be redone, with a note.">
+<style>
+:root{--bg:#15101c;--card:#221a2e;--ink:#f6eee2;--soft:#b9adc4;--ok:#3fbf7f;--no:#ff6a5c;--gold:#f0c668;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#15101cf2;border-bottom:1px solid #3a2d4a;padding:10px 16px}
+h1{font-size:19px;margin:0}h2{margin:34px 0 4px;font-size:22px;scroll-margin-top:120px}p{margin:4px 0 12px;color:var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+nav a{color:var(--gold);text-decoration:none;margin-right:4px}
+main{max-width:1200px;margin:0 auto;padding:0 16px 80px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.wide{grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));margin-bottom:12px}
+figure{margin:0;background:var(--card);border-radius:10px;overflow:hidden;border:2px solid transparent;display:flex;flex-direction:column}
+figure.approve{border-color:var(--ok)}figure.redo{border-color:var(--no)}
+img,video{width:100%;display:block}figure img{cursor:zoom-in}
+figcaption{padding:8px 10px;flex:1}figcaption b{display:block}figcaption small{color:var(--soft)}
+.btns{display:flex;gap:6px;padding:0 10px 10px}
+button{font:inherit;border:1px solid #55446b;background:transparent;color:var(--ink);border-radius:8px;padding:7px 10px;cursor:pointer;flex:1}
+header button{flex:0;padding:4px 10px;white-space:nowrap}button[aria-pressed=true].yes{background:var(--ok);border-color:var(--ok);color:#08130d;font-weight:700}
+button[aria-pressed=true].no{background:var(--no);border-color:var(--no);color:#1c0806;font-weight:700}button[aria-pressed=true].f{background:var(--gold);color:#1c1406}
+textarea{margin:0 10px 10px;background:#160f20;color:var(--ink);border:1px solid #55446b;border-radius:8px;padding:6px;font:inherit;min-height:54px;resize:vertical}
+dialog{border:0;padding:0;background:#000;max-width:96vw;max-height:94vh}dialog::backdrop{background:#000d}dialog img{max-width:96vw;max-height:94vh;width:auto;cursor:zoom-out}
+.hide{display:none}#msg{color:var(--gold)}li{color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Game visual bible</h1>
+  <div class="row"><span id="count"></span>
+    <button class="f" data-f="all" aria-pressed="true">All</button><button class="f" data-f="open">Not decided</button><button class="f" data-f="redo">To redo</button></div>
+  <nav class="row" id="nav"></nav>
+  <div id="msg" role="status"></div>
+</header>
+<main id="main"></main>
+<dialog id="zoom"><img alt=""></dialog>
+<script type="module">
+const CHARS = [['ren','Ren','Human wanderer, longsword'],['sylwen','Sylwen','Elf, thin sword'],['borin','Borin','Dwarf, greatsword'],['garrok','Garrok','Orc, greatsword'],['alden','Alden','Arena master and trainer'],['herald','The Herald','Demon lord’s champion']];
+const MOVES = [['idle','Idle'],['walk','Walk'],['strike','Attack'],['block','Block'],['dodge','Dodge back'],['hit','Hit reaction']];
+const LOOKS = [['A','Dawnline','The current 3D arena style.'],['B','Ink Chronicle','Grimmer, muted, heavy outline.'],['C','Mochi Pop','Cute pastel, bigger heads.']];
+const main = document.getElementById('main'), nav = document.getElementById('nav'), msg = document.getElementById('msg'), zoom = document.getElementById('zoom');
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const items = new Map(); let saved = {}, db = null, filter = 'all';
+const data = await fetch('clips.json').then(r => r.json()).catch(() => ({ clips: {} }));
+
+function item(id, src, title, sub, yes = 'Approve') {
+  const video = src.endsWith('.mp4');
+  const pic = video ? el('video', { src, muted: true, loop: true, playsInline: true, preload: 'metadata' }) : el('img', { src, alt: title, loading: 'lazy' });
+  if (!video) pic.onclick = () => { zoom.firstElementChild.src = src; zoom.showModal(); };
+  const ok = el('button', { className: 'yes', textContent: yes }), no = el('button', { className: 'no', textContent: 'Redo' });
+  const note = el('textarea', { className: 'hide', placeholder: 'What would be better?' }); note.setAttribute('aria-label', 'What to change about ' + title);
+  ok.onclick = () => save(id, saved[id]?.verdict === 'approve' ? '' : 'approve', note.value);
+  no.onclick = () => save(id, saved[id]?.verdict === 'redo' ? '' : 'redo', note.value);
+  note.onchange = () => save(id, 'redo', note.value);
+  const box = el('figure', {}, pic, el('figcaption', {}, el('b', { textContent: title }), el('small', { textContent: sub })), el('div', { className: 'btns' }, ok, no), note);
+  items.set(id, { box, ok, no, note, title }); return box;
+}
+function section(id, label, text) { nav.append(el('a', { href: '#' + id, textContent: label })); main.append(el('h2', { id, textContent: label }), el('p', { textContent: text })); }
+
+section('look', 'Look', 'Pick one. Press “Use this look” on it, or Redo with a note if none is right. Everything below is drawn in look A for now and can be redrawn in B or C. Tap a picture to see it large.');
+main.append(el('div', { className: 'grid wide' }, ...LOOKS.map(([k, n, s]) => item('look-' + k, `media/look-${k}.jpg`, `${k}: ${n}`, s, 'Use this look'))));
+for (const [who, name, who2] of CHARS) {
+  section(who, name, who2 + '. Name and design are placeholders until you approve them.');
+  const sheets = [item(who + '-turnaround', `media/${who}-turnaround.jpg`, name + ' turnaround', 'Front, three quarter, side, back')];
+  if (who !== 'herald') sheets.push(item(who + '-faces', `media/${who}-faces.jpg`, name + ' expressions', 'Calm, focus, shout, hurt, smile, fury'));
+  main.append(el('div', { className: 'grid wide' }, ...sheets));
+  main.append(el('div', { className: 'grid' }, ...MOVES.map(([m, label]) => {
+    const c = data.clips[`${who}-${m}`], t = c ? `${c.frames} frames, ${(c.frames / 30).toFixed(1)} s` + (c.wind ? `, hits after frame ${c.wind}` : '') : '';
+    return item(`${who}-${m}`, `media/${who}-${m}.mp4`, label, t);
+  })));
+}
+section('next', 'Not made yet', 'Say which of these you want first.');
+main.append(el('ul', {}, ...['Weapons and armour sheets', 'Arena and world regions (snow, forest, demon west)', 'Goblins, giants and dragons (new models needed)', 'Magic spells and effects', 'Sound reference for swings, blocks and hits'].map(t => el('li', { textContent: t }))));
+
+const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: 0.3 });
+document.querySelectorAll('video').forEach(v => seen.observe(v));
+zoom.onclick = () => zoom.close();
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filter = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => x.setAttribute('aria-pressed', x === b)); render(true); });
+
+function render(refilter) {
+  let ok = 0, no = 0;
+  for (const [id, it] of items) {
+    const v = saved[id]?.verdict || '';
+    if (v === 'approve') ok++; if (v === 'redo') no++;
+    // the filter is applied when its button is pressed, so a card does not vanish while its note is being typed
+    const hidden = refilter ? (filter === 'open' && !!v) || (filter === 'redo' && v !== 'redo') : it.box.classList.contains('hide');
+    it.box.className = v; it.box.classList.toggle('hide', hidden);
+    it.ok.setAttribute('aria-pressed', v === 'approve'); it.no.setAttribute('aria-pressed', v === 'redo');
+    it.note.classList.toggle('hide', v !== 'redo');
+    if (document.activeElement !== it.note) it.note.value = saved[id]?.note || it.note.value;
+  }
+  document.getElementById('count').textContent = `${ok} approved, ${no} to redo, ${items.size - ok - no} not decided`;
+}
+async function save(id, verdict, note) {
+  if (!db) { msg.textContent = 'Saving is not available here. Open this page on claude.ai while signed in.'; return; }
+  const before = saved[id]; saved[id] = { verdict, note }; render();
+  try { await db.doc('verdicts/' + id).set({ verdict, note, at: new Date().toISOString() }); msg.textContent = ''; }
+  catch { saved[id] = before; render(); msg.textContent = 'That did not save. Please try again.'; }
+}
+render();
+db = window.claude?.use ? await window.claude.use('db') : null;
+if (db) db.collection('verdicts').onSnapshot(s => { saved = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); render(); }, () => { msg.textContent = 'Could not load your saved choices. Reload to try again.'; });
+else msg.textContent = 'Saving is not available here. Open this page on claude.ai while signed in.';
+</script>
+</body>
+</html>
