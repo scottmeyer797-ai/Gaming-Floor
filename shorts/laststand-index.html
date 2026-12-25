@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1080, height=1920">
+<script src="assets/gsap.min.js"></script>
+<style>
+@font-face{font-family:Saira;src:url(assets/saira800.woff2) format("woff2");font-weight:800}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0d0613}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Saira;font-weight:800;font-style:italic;text-transform:uppercase;color:#fff;background:#0d0613}
+#bg{position:absolute;left:0;top:0;width:1080px;height:1920px;object-fit:cover}
+#cam{position:absolute;left:0;top:300px;width:1080px;height:1400px;overflow:hidden}
+#zoom{position:absolute;inset:0;transform-origin:50% 48%}
+#fg{position:absolute;left:0;top:0;width:1080px;height:1400px}
+.fx{position:absolute;inset:0;pointer-events:none;opacity:0}
+#vig{background:radial-gradient(ellipse at 50% 50%,transparent 48%,rgba(210,10,30,.75) 100%)}
+#white{background:#fff}#red{background:#e01030}
+#lines{background:repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,.85) 0deg .7deg,transparent .7deg 7deg);-webkit-mask:radial-gradient(circle at 50% 52%,transparent 32%,#000 62%);mask:radial-gradient(circle at 50% 52%,transparent 32%,#000 62%)}
+.edge{position:absolute;left:0;width:1080px;height:8px;background:#ff8a1f}
+.cap{position:absolute;left:40px;right:40px;top:96px;height:236px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:0 24px;font-size:98px;line-height:.98}.br{flex-basis:100%;height:0}
+.w{display:inline-block;opacity:0;-webkit-text-stroke:20px #14091c;paint-order:stroke fill}
+.o{color:#ffa62b}
+#bar{position:absolute;left:60px;top:1722px;width:960px;height:44px;opacity:0}
+#track{position:absolute;inset:0;background:#14091c;border:5px solid #fff;transform:skewX(-14deg);overflow:hidden}
+#fill{position:absolute;inset:0;background:linear-gradient(90deg,#ff3a3a,#ffa62b);transform-origin:0 50%}
+#stamp{position:absolute;left:0;width:1080px;top:1230px;text-align:center;font-size:250px;line-height:1;opacity:0;color:#ff5a4a;-webkit-text-stroke:34px #14091c;paint-order:stroke fill}
+#end{position:absolute;inset:0;opacity:0;background:rgba(13,6,19,.62)}
+.half{position:absolute;left:-80px;width:1240px;height:330px;display:flex;align-items:center;justify-content:center;font-size:190px}
+#h1{top:600px;background:#2b6be0}#h2{top:1010px;background:#e0342b}
+#vs{position:absolute;left:440px;top:895px;width:200px;height:150px;background:#fff;color:#14091c;font-size:104px;display:flex;align-items:center;justify-content:center}
+#q{position:absolute;left:0;width:1080px;top:1420px;text-align:center;font-size:70px;color:#ffd9a8}
+</style></head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="20.75" data-width="1080" data-height="1920" data-fps="60">
+ <video id="bg" class="clip" src="assets/bg.mp4" data-start="0" data-duration="20.75" data-track-index="0" muted playsinline></video>
+ <div id="cam"><div id="zoom"><video id="fg" class="clip" src="assets/plate.mp4" data-start="0" data-duration="20.75" data-track-index="1" muted playsinline></video></div>
+  <div class="fx" id="lines"></div><div class="fx" id="vig"></div><div class="fx" id="red"></div><div class="fx" id="white"></div></div>
+ <audio id="snd" src="assets/sound.m4a" data-start="0" data-duration="20.75" data-track-index="2" data-volume="1"></audio>
+
+ <div id="caps"></div>
+ <div id="bar"><div id="track"><div id="fill"></div></div></div>
+ <div id="stamp">Blocked!</div>
+ <div id="end"><div class="half" id="h1">Patch up</div><div class="half" id="h2">All in</div><div id="vs">or</div><div id="q">What would you do?</div></div>
+</div>
+<script>
+const tl=gsap.timeline({paused:true});
+// captions: [start, end, words]; *word* = orange
+const C=[[.05,2.65,"In my game, *dying* | isn't the end"],[2.7,4.7,"You get *10 seconds*"],[4.75,7.1,"to patch up or *fight back*"],
+[7.15,9.2,"Then the orc | got *his* last stand"],[9.3,11.55,"*3 seconds* left..."],[14.45,16.85,"So close."]];
+C.forEach(([a,b,s])=>{const d=document.createElement('div');d.className='cap';let on=false;
+ s.split(' ').forEach((w,i)=>{if(w=='|'){const b=document.createElement('i');b.className='br';d.appendChild(b);return}if(w[0]=='*')on=true;const e=document.createElement('span');e.className='w'+(on?' o':'');if(w.replace(/\W+$/,'').length&&/\*$/.test(w))on=false;e.textContent=w.replace(/\*/g,'');d.appendChild(e);
+  tl.fromTo(e,{opacity:0,scale:1.7,rotation:i%2?5:-5,y:26},{opacity:1,scale:1,rotation:0,y:0,duration:.16,ease:'back.out(2.2)'},a+i*.11);});
+ document.getElementById('caps').appendChild(d);tl.set(d.querySelectorAll('.w'),{opacity:0},b);});
+const punch=(t,z=1.09,back=.35)=>{tl.fromTo('#zoom',{scale:z},{scale:1,duration:back,ease:'power3.out',immediateRender:false},t)};
+const shake=(t,p=16)=>{[[p,-p*.6],[-p*.8,p*.5],[p*.5,p*.3],[-p*.25,-p*.2],[0,0]].forEach(([x,y],i)=>tl.to('#cam',{x,y,duration:.045,ease:'none'},t+i*.045))};
+const flash=(id,t,o,d=.22)=>tl.fromTo(id,{opacity:o},{opacity:0,duration:d,ease:'power2.out',immediateRender:false},t);
+// you go down
+flash('#red',.62,.7,.35);shake(.62,26);punch(.62,1.14,.5);
+// heartbeat: red edge pulses while the clock runs
+for(let t=1.7;t<14.2;t+=t<9?.8:.5){tl.to('#vig',{opacity:t<9?.55:.85,duration:.1},t);tl.to('#vig',{opacity:.12,duration:t<9?.5:.3},t+.12)}
+tl.set('#vig',{opacity:0},14.45);
+// your hits land
+[3.92,4.42,6.22,6.95].forEach(t=>{flash('#white',t,.35,.14);shake(t,13);punch(t,1.07,.28)});
+// orc's own last stand
+flash('#red',7.15,.6,.3);shake(7.15,22);
+// the blocked final hit
+tl.fromTo('#zoom',{scale:1},{scale:1.1,duration:2.3,ease:'power1.in',immediateRender:false},9.35);
+flash('#white',11.95,.8,.3);shake(11.95,34);flash('#lines',11.95,.75,.9);
+tl.to('#zoom',{scale:1.14,duration:.08},11.95);tl.to('#zoom',{scale:1,duration:1.6,ease:'power2.out'},12.1);
+tl.fromTo('#stamp',{opacity:0,scale:2.6,rotation:-16},{opacity:1,scale:1,rotation:-7,duration:.16,ease:'power4.in'},12.0);
+tl.to('#stamp',{scale:1.06,duration:2,ease:'none'},12.2);tl.set('#stamp',{opacity:0},14.42);
+// clock bar follows the game's own countdown
+tl.fromTo('#bar',{opacity:0,y:60},{opacity:1,y:0,duration:.25,ease:'back.out(2)'},.8);
+[[.65,1],[1.5,.97],[2,.92],[3,.82],[4,.72],[5,.60],[6,.51],[7,.47],[8,.44],[9,.34],[10,.24],[11,.14],[11.65,.09],[13.5,.04],[14.3,0]].reduce((p,c)=>{tl.fromTo('#fill',{scaleX:p[1]},{scaleX:c[1],duration:c[0]-p[0],ease:'none',immediateRender:false},p[0]);return c});
+tl.to('#bar',{opacity:0,duration:.15},14.4);
+// slow push-in on the winner
+tl.fromTo('#zoom',{scale:1},{scale:1.07,duration:1.45,ease:'none',immediateRender:false},16.9);
+// end card
+const E=18.35;flash('#white',E,.8,.3);tl.to('#end',{opacity:1,duration:.12},E);
+tl.fromTo('#h1',{x:-1300,skewY:-5},{x:0,skewY:-5,duration:.3,ease:'power4.out'},E+.05);
+tl.fromTo('#h2',{x:1300,skewY:-5},{x:0,skewY:-5,duration:.3,ease:'power4.out'},E+.15);
+tl.fromTo('#vs',{scale:0,rotation:-60},{scale:1,rotation:-8,duration:.3,ease:'back.out(2.5)'},E+.4);
+tl.fromTo('#q',{opacity:0,y:40},{opacity:1,y:0,duration:.25},E+.6);
+window.__timelines=window.__timelines||{};window.__timelines["main"]=tl;tl.seek(0);
+</script></body></html>
