@@ -1,0 +1,5 @@
+// node tools/play.mjs name '{"times":[1,2],"a":{...},"b":{...}}'  -> .shots/name.jpg (contact sheet) or single frames with "single"
+import { open } from './shot.mjs'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const name = process.argv[2], o = JSON.parse(process.argv[3]), s = await open('tools/play.js', { w: o.w || 1280, h: o.h || 720 }), r = await s.p.evaluate(o => run(o), o); await s.b.close();
+const files = r.out.map(([t, d], i) => { const f = `${s.dir}/_${name}${i}.jpg`; fs.writeFileSync(f, Buffer.from(d.split(',')[1], 'base64')); return f; }); console.log('frames', r.out.map(x => x[0]).join(' ')); if (o.log !== false) console.log(r.log.slice(0, o.log || 60).join('\n'));
+if (!o.single) { execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\nF=[Image.open(f) for f in sys.argv[3:]]\nc=int(sys.argv[2]); w,h=F[0].size; r=(len(F)+c-1)//c\nS=Image.new('RGB',(w*c,h*r))\nfor i,f in enumerate(F): S.paste(f,((i%c)*w,(i//c)*h))\nS.save(sys.argv[1],quality=88)`, `${s.dir}/${name}.jpg`, String(o.cols || 3), ...files]); files.forEach(f => fs.unlinkSync(f)); }

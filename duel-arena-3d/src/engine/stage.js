@@ -14,7 +14,7 @@ export class Stage {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.keep });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.setClearColor(0, 0); r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.matrixWorldAutoUpdate = true; this.camera = new THREE.PerspectiveCamera(50, 1, 0.06, 400);
-    this.sunCam = new THREE.OrthographicCamera(-13.5, 13.5, 13.5, -13.5, 1, 60); this.sunCam.layers.set(1); this.sunCam.position.copy(world.uSun.value).multiplyScalar(30); this.sunCam.lookAt(0, 0, 0); this.sunCam.updateMatrixWorld(true);
+    this.sunCam = new THREE.OrthographicCamera(-13.5, 13.5, 13.5, -13.5, 1, 60); this.sunCam.layers.set(1); this.sun();
     this.depthMat = depthMaterial(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.quadScene = new THREE.Scene(); this.quadScene.add(this.quad); this.quadCam = new THREE.Camera();
     this.tier = o.tier ?? 0; this.auto = o.auto ?? true; this.slow = 0; this.times = [];
     this.fx = {                                               // everything a fight can do to the whole picture
@@ -30,6 +30,8 @@ export class Stage {
     this.resize(o.w || innerWidth, o.h || innerHeight);
   }
   dispose() { this.r.dispose(); }
+  // where the light comes from; menus turn it so faces are lit
+  sun(x = 0.70, y = 0.62, z = 0.34) { world.uSun.value.set(x, y, z).normalize(); this.sunCam.position.copy(world.uSun.value).multiplyScalar(30); this.sunCam.lookAt(0, 0, 0); this.sunCam.updateMatrixWorld(true); }
   get quality() { return TIERS[this.tier]; }
   setTier(n) { n = Math.max(0, Math.min(TIERS.length - 1, n)); if (n === this.tier) return; this.tier = n; this.resize(this.w, this.h); }
   resize(w, h) {

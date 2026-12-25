@@ -1,0 +1,4 @@
+// Tiny helpers for building the menus.
+export const h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props || {})) { if (v === undefined || v === null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat(9)) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
+export const keys = s => s.split(/(\[[^\]]+\])/).filter(Boolean).map(x => x[0] === '[' ? h('kbd', {}, x.slice(1, -1)) : x);   // "[F] kicks" -> key cap + text
+export const pressed = (list, i) => list.forEach((b, k) => b.setAttribute('aria-pressed', k === i));

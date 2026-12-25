@@ -45,8 +45,8 @@ export class Actor {
     }
     const n = Math.hypot(...P.b) || 1; P.b = P.b.map(v => v / n); this.out = flat(P);
     if (this.jolt > 0.01) { const j = this.jolt, w = Math.sin(this.time * 55) * 0.012 * j; P.g[2] -= 0.09 * j; P.g[1] += w; P.chestR[1] -= 0.10 * j; P.hip[2] -= 0.06 * j; P.hip[1] -= 0.03 * j; P.b[2] -= 0.22 * j; }
-    foe && foe.rig.spot('head', v2);
-    this.rig.solve(P, f.x, f.z, f.yaw, dt, foe ? v2 : null); this.pose = P;
+    if (this.eyesOn) v2.copy(this.eyesOn); else foe && foe.rig.spot('head', v2);
+    this.rig.solve(P, f.x, f.z, f.yaw, dt, foe || this.eyesOn ? v2 : null); this.pose = P;
     this.face(dt); this.placeSword(P, dt); this.head.copy(this.model.u.uHeadPos.value);
     this.model.show('plate', f.armor.heart > 0);
   }
