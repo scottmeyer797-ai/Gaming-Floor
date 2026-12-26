@@ -12,14 +12,11 @@ export const ROSTER = {
   winter: { name: 'Eirlys', race: 'human', weapon: 'thin', sign: '雪', title: 'White coat of winter', color: '#e04450', trail: ['#ffffff', '#d0303c'], line: 'You are already cold.', skin: true, art: '5' },
   saint: { name: 'Amara', race: 'human', weapon: 'long', sign: '聖', title: 'Veiled saint of the dunes', color: '#f0b050', trail: ['#fff0c8', '#f09030'], line: 'The sand keeps every name.', skin: true, art: '8' },
   umbra: { name: 'Umbra', race: 'human', weapon: 'thin', sign: '影', title: 'Hooded mage of the violet flame', color: '#a060ff', trail: ['#f0c8ff', '#9a40ff'], line: 'Come closer. The dark does not bite.', skin: true, art: '1a' },
-  nocturne: { name: 'Nocturne', race: 'human', weapon: 'long', sign: '夜', title: 'Night walker of the violet flame', color: '#7c6cff', trail: ['#dcd4ff', '#7040ff'], line: 'I have been waiting in your shadow.', skin: true, art: '1b' },
   drift: { name: 'Hayate', race: 'human', weapon: 'long', sign: '疾', title: 'Wanderer of the rope', color: '#a8a4dc', trail: ['#f0ecff', '#8a80d8'], line: 'The wind goes first. I follow.', skin: true, art: '6a' },
-  gale: { name: 'Shigure', race: 'human', weapon: 'long', sign: '嵐', title: 'Blade of the storm cloth', color: '#6a90e0', trail: ['#d8e8ff', '#5078e0'], line: 'Do not blink.', skin: true, art: '6b' },
   warden: { name: 'Rurik', race: 'human', weapon: 'great', sign: '鉄', title: 'Scarred warden of the pass', color: '#e0803c', trail: ['#ffd8a0', '#e0702c'], line: 'Nobody comes through here.', skin: true, art: '7a' },
-  marshal: { name: 'Osric', race: 'human', weapon: 'great', sign: '狼', title: 'Marshal of the wolf fur', color: '#5c9ce0', trail: ['#d0e8ff', '#4080d8'], line: 'I have buried better swords than yours.', skin: true, art: '7b' },
   herald: { name: 'The Herald', race: 'human', weapon: 'long', sign: '魔', title: 'Champion of the demon lord', color: '#ff4a3a', trail: ['#ffb08a', '#ff2a2a'], line: 'East or west, all blood is red.' },
 };
-export const PLAYABLE = ['ren', 'sylwen', 'borin', 'garrok', 'crimson', 'brawler', 'courier', 'winter', 'saint', 'umbra', 'nocturne', 'drift', 'gale', 'warden', 'marshal'];
+export const PLAYABLE = ['umbra', 'crimson', 'brawler', 'courier', 'winter', 'drift', 'warden', 'saint', 'ren', 'sylwen', 'borin', 'garrok'];
 // The ladder. tell > 1 makes their strikes slower and easier to read; blood scales how much they can lose.
 export const LADDER = [
   { who: 'alden', temper: 'trainer', tell: 2.5, level: 8 }, { who: 'borin', temper: 'dwarf', tell: 1.85, level: 9 }, { who: 'sylwen', temper: 'elf', tell: 2.0, level: 10 }, { who: 'garrok', temper: 'orc', tell: 1.32, level: 11 }, { who: 'herald', temper: 'herald', tell: 1.65, level: 12 },

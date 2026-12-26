@@ -254,7 +254,9 @@ export class Rig {
         if (c.most) { const a = t4.copy(rest).normalize(), k = l.cur.dot(a) / l.len, m = Math.cos(c.most); if (k < m) { l.cur.addScaledVector(a, -k * l.len); const s = l.cur.length() || 1; l.cur.multiplyScalar(Math.sin(c.most) * l.len / s).addScaledVector(a, m * l.len); } }   // cloth only lifts so far
         l.cur.add(head);
       }; fix();
-      if (c.kind !== 'hair') { for (const B of balls) if (B.for[c.kind]) { t3.subVectors(l.cur, B.w); const d = t3.length(), r = B.r + 0.02; if (d < r) l.cur.copy(B.w).addScaledVector(t3, r / (d || 1)); } if (l.cur.y < 0.03) l.cur.y = 0.03; fix(); }
+      if (c.kind !== 'hair') { for (const B of balls) if (B.for[c.kind]) { t3.subVectors(l.cur, B.w); const pad = c.kind === 'cloth' ? 0.055 : 0.02, d = t3.length(), r = B.r + pad; if (d < r) l.cur.copy(B.w).addScaledVector(t3, r / (d || 1));
+        if (c.kind === 'cloth') { t3.lerpVectors(head, l.cur, 0.55).sub(B.w); const m = t3.length(), q = B.r + 0.035; if (m < q) l.cur.addScaledVector(t3, (q - m) / (m || 1) / 0.55); } }   // the middle of each length has to clear the leg too
+        if (l.cur.y < 0.03) l.cur.y = 0.03; fix(); }
       q1.setFromUnitVectors(t1.copy(l.rest).applyQuaternion(this.rot[p]).normalize(), t3.subVectors(l.cur, head).normalize());
       this.rot[l.id].copy(q1).multiply(this.rot[p]);
     }

@@ -11,10 +11,7 @@ import courierBin from './courier.bin'; import courierMeta from './courier.json'
 import winterBin from './winter.bin'; import winterMeta from './winter.json';
 import saintBin from './saint.bin'; import saintMeta from './saint.json';
 import umbraBin from './umbra.bin'; import umbraMeta from './umbra.json';
-import nocturneBin from './nocturne.bin'; import nocturneMeta from './nocturne.json';
 import driftBin from './drift.bin'; import driftMeta from './drift.json';
-import galeBin from './gale.bin'; import galeMeta from './gale.json';
 import wardenBin from './warden.bin'; import wardenMeta from './warden.json';
-import marshalBin from './marshal.bin'; import marshalMeta from './marshal.json';
 const a = (meta, bin) => ({ meta, buf: bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) });
-export const ASSETS = { ren: a(renMeta, renBin), sylwen: a(sylwenMeta, sylwenBin), borin: a(borinMeta, borinBin), garrok: a(garrokMeta, garrokBin), alden: a(aldenMeta, aldenBin), herald: a(heraldMeta, heraldBin), crimson: a(crimsonMeta, crimsonBin), brawler: a(brawlerMeta, brawlerBin), courier: a(courierMeta, courierBin), winter: a(winterMeta, winterBin), saint: a(saintMeta, saintBin), umbra: a(umbraMeta, umbraBin), nocturne: a(nocturneMeta, nocturneBin), drift: a(driftMeta, driftBin), gale: a(galeMeta, galeBin), warden: a(wardenMeta, wardenBin), marshal: a(marshalMeta, marshalBin) };
+export const ASSETS = { ren: a(renMeta, renBin), sylwen: a(sylwenMeta, sylwenBin), borin: a(borinMeta, borinBin), garrok: a(garrokMeta, garrokBin), alden: a(aldenMeta, aldenBin), herald: a(heraldMeta, heraldBin), crimson: a(crimsonMeta, crimsonBin), brawler: a(brawlerMeta, brawlerBin), courier: a(courierMeta, courierBin), winter: a(winterMeta, winterBin), saint: a(saintMeta, saintBin), umbra: a(umbraMeta, umbraBin), drift: a(driftMeta, driftBin), warden: a(wardenMeta, wardenBin) };
