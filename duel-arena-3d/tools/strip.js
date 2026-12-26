@@ -7,7 +7,7 @@ window.strip = (o) => {
   const dt0 = new THREE.DepthTexture(4, 4); dt0.compareFunction = THREE.LessEqualCompare; const rt = new THREE.WebGLRenderTarget(4, 4, { depthTexture: dt0 }); world.uShadowMap.value = dt0; r.setRenderTarget(rt); r.clear(); r.setRenderTarget(null);
   const s = new THREE.Scene(); s.background = new THREE.Color('#8fa3c8'); const grid = new THREE.GridHelper(12, 24, 0x445577, 0x7788aa); s.add(grid);
   const d = new Duel({ weapon: o.wa, race: o.ra, tell: o.tell }, { weapon: o.wb, race: o.rb }, { gap: o.gap ?? 0.88, seed: 3 }); if (o.setup) new Function('d', o.setup)(d);
-  const act = [new Actor(ASSETS[A], d.f[0], s), new Actor(ASSETS[B], d.f[1], s)]; r.setScissorTest(true); const rec = o.mocap && new Mocap(o.mocap);
+  const act = [new Actor(ASSETS[A], d.f[0], s), new Actor(ASSETS[B], d.f[1], s)]; r.setScissorTest(true); if (o.style) act[0].style = o.style; const rec = o.mocap && new Mocap(o.mocap);
   let i = 0; const T = Math.max(...times) + 0.02, run = script.map(([t, code]) => ({ t, f: new Function('d', 'a', 'b', code) }));
   for (let t = 0; t <= T; t += 1 / 60) {
     while (run.length && run[0].t <= t) run.shift().f(d, d.f[0], d.f[1]);

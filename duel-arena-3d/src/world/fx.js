@@ -67,7 +67,7 @@ class Pool {                                                 // one draw call fo
   }
 }
 const SUB = 5, KEEP = 36;
-class Trail {                                                // ribbon between the last positions of the blade, smoothed into a clean arc
+export class Trail {                                                // ribbon between the last positions of the blade, smoothed into a clean arc
   constructor(scene) {
     this.pts = []; const n = KEEP * SUB + 1; const G = this.g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.uv = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.pos.setUsage(THREE.DynamicDrawUsage); this.uv.setUsage(THREE.DynamicDrawUsage); G.setAttribute('position', this.pos); G.setAttribute('arc', this.uv); const I = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); G.setIndex(I);
     this.u = { uC: { value: new THREE.Color('#9fd8ff') }, uD: { value: new THREE.Color('#3f7dff') }, uE: { value: new THREE.Color() }, uKind: { value: 0 }, uTime: world.uTime }; this.life = 0.17; this.reach = 1; this.run = 0;

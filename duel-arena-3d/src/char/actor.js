@@ -1,6 +1,6 @@
 // One fighter on screen: reads the fight's state, picks the pose, smooths between moves, drives the face and the sword.
 import * as THREE from 'three';
-import { Model } from './model.js'; import { Rig } from './rig.js'; import { Sword } from './weapons.js'; import * as M from './poses.js'; import { strike } from './cuts.js';
+import { Model } from './model.js'; import { Rig } from './rig.js'; import { Sword } from './weapons.js'; import * as M from './poses.js'; import { strike } from './cuts.js'; import * as Anime from './anime.js';
 const KEYS = ['hip', 'hipR', 'chestR', 'headR', 'g', 'l', 'r', 'poleL', 'poleR', 'fl', 'fr', 'look', 'two', 'tumble', 'lay', 'sink'];
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const flat = P => { const o = []; for (const k of KEYS) Array.isArray(P[k]) ? o.push(...P[k]) : o.push(P[k]); return o; };
@@ -26,6 +26,7 @@ export class Actor {
   }
   choose(foe) {
     const G = this.rig.gait, f = this.f, a = f.act, t = this.time, s = Math.sin(f.yaw), c = Math.cos(f.yaw), mv = [f.vx * c - f.vz * s, f.vx * s + f.vz * c];
+    if (this.style === 'anime' && this.ready >= 1) { const P = Anime.choose(f, t, mv, () => this.target(foe), G, this.mem ||= {}); if (P) return P; }
     switch (a.name) {
       case 'strike': return strike(f, t, mv, this.target(foe), G);
       case 'kick': return M.kick(f, t, mv, G); case 'punch': return M.punch(f, t, mv, G); case 'disarm': return M.disarm(f, t, mv, G);
@@ -39,6 +40,7 @@ export class Actor {
   update(dt, foe) {
     const f = this.f, a = f.act; this.time += dt; if (dt > 0) this.jolt *= Math.exp(-11 * dt);
     const mode = a.name === 'idle' || a.name === 'recoil' ? (f.guard.on ? 'guard-' + f.guard.spot : f.armed ? f.winT !== undefined ? 'win' : f.running ? 'run' : 'idle' : 'fists') : a;
+    if (this.style === 'anime') { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); Anime.heading(f, [f.vx * c - f.vz * s, f.vx * s + f.vz * c], dt, this.mem ||= {}); }
     const P = this.choose(foe); if (a.name !== 'idle' && a.name !== 'recoil' && a.name !== 'feint') P.loco = 0;
     // moves flow into each other: whatever the body was doing, position and speed, is carried over and dies away like a damped spring
     const now = flat(P), B = blade(P, new THREE.Quaternion());

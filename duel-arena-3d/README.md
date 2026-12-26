@@ -57,6 +57,7 @@ npm run build     # writes dist/duel-arena-3d.html
 - `src/world/elements.js` holds the elemental sword trails. No fighter has one yet: set `element` on a fighter in `src/play/roster.js` once Scott has picked.
 - `moves/` is the move review page. `node tools/moves.mjs` builds it into `dist/moves/`; add `diag:0.5:1.3` to save pictures of one move. `node tools/soak.mjs` plays whole fights and reports broken frames.
 - `node tools/mocap.mjs <folder of Mixamo FBX files> --all <out>` followed by `node tools/mocap-pick.mjs <out>` turns recorded motion into data for our fighters, and the review page then shows it next to our own moves. The FBX files and `moves/mocap.json` stay out of the repository because this repository is public and the licence does not allow passing the animations on.
+- `src/char/anime.js` is a second style for every move, timed the way anime fights are (hold, cross the middle in a few frames, freeze). An `Actor` uses it when its `style` is `'anime'`; the fight rules and the moment of impact do not change. `moves/clips.js` names and links the clip studied for each move; no footage is in this project. `node tools/soak.mjs anime` runs whole fights with it.
 - `tools/` sculpts the fighters (`npm run bake` writes `src/assets/`), cuts the fonts, builds the page and takes test pictures.
   Every model, picture and sound is made by code in this folder. Nothing was downloaded except three.js and three fonts.
 - Options and ladder progress are kept by the browser on that PC.
