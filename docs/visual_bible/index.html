@@ -59,8 +59,13 @@ function section(id, label, text) { nav.append(el('a', { href: '#' + id, textCon
 section('art', 'Anime art', 'Made with a free image model (Animagine XL 4.0). These show the quality still art can reach. The outfit and sword still drift from picture to picture.');
 main.append(el('div', { className: 'grid wide' }, item('art-ren-action', 'art/ren-episode2.jpg', 'Ren in action', 'Sample')));
 main.append(el('div', { className: 'grid' }, item('art-ren-portrait', 'art/ren-portrait.jpg', 'Ren portrait', 'Sample'), item('art-ren-sheet', 'art/ren-sheet.jpg', 'Ren design sheet', 'Sample')));
-section('skins', 'Player skins', 'Eight ready-made looks any class can use. Pick option A or B for skin 1. Weapons, armour and class outfits get layered on later.');
-const SKINS = [['skin-1b', 'skin1b', 'Skin 1, option A', 'Redrawn: shadow agent'], ['skin-1c', 'skin1c', 'Skin 1, option B', 'Redrawn: shadow agent, short hair'], ['skin-2', 'skin2', 'Skin 2', ''], ['skin-3', 'skin3', 'Skin 3', ''], ['skin-4', 'skin4', 'Skin 4', ''], ['skin-5', 'skin5', 'Skin 5', ''], ['skin-6d', 'skin6d', 'Skin 6', 'Redrawn: spirit swordsman'], ['skin-7b', 'skin7b', 'Skin 7', 'Redrawn: armoured mercenary'], ['skin-8', 'skin8', 'Skin 8', '']];
+section('r3', 'Sharper 1, 6, 7', 'New, more detailed versions made with your pictures as a guide for quality and mood. Original characters. Approve one of each.');
+for (const [skin, note, pick] of [['1', 'Shadow mage', [104, 102]], ['6', 'Spirit swordsman', [104, 103]], ['7', 'Armoured mercenary', [102, 103]]]) {
+  const rest = [101, 102, 103, 104].filter(n => !pick.includes(n));
+  main.append(el('div', { className: 'grid' }, ...[...pick, ...rest].map((n, i) => item(`skin${skin}r3-${n}`, `art/round3/s${skin}_${n}.jpg`, `Skin ${skin}, version ${'ABCD'[i]}`, i ? note : note + ' (my pick)'))));
+}
+section('skins', 'Player skins', 'The five you approved: looks any class can use. Weapons, armour and class outfits get layered on later.');
+const SKINS = [['skin-2', 'skin2', 'Skin 2', ''], ['skin-3', 'skin3', 'Skin 3', ''], ['skin-4', 'skin4', 'Skin 4', ''], ['skin-5', 'skin5', 'Skin 5', ''], ['skin-8', 'skin8', 'Skin 8', '']];
 main.append(el('div', { className: 'grid' }, ...SKINS.map(([id, file, title, sub]) => item(id, `art/${file}.jpg`, title, sub))));
 section('next', 'Not made yet', 'The 3D renders and movement clips were taken off because they looked too basic. They will be remade once the method is chosen.');
 main.append(el('ul', {}, ...['3D or 2D characters, with smoother movement', 'Weapons and armour sheets', 'Arena and world regions (snow, forest, demon west)', 'Goblins, giants and dragons (new models needed)', 'Magic spells and effects', 'Sound reference for swings, blocks and hits'].map(t => el('li', { textContent: t }))));
