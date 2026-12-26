@@ -1,5 +1,6 @@
 // node tools/mocap.mjs <folder with FBX files> <clip list .json> [out.json]
 // Turns Mixamo FBX files into small motion data for our own fighters (moves/mocap.json). Neither the FBX files nor the result go into the repository: the licence does not allow passing the animations on.
+// node tools/mocap.mjs <folder> --all <out folder> turns every file into motion data.
 // Clip list: { "diag": { "file": "great sword slash.fbx", "from": 0.2, "to": 1.6, "hit": 0.7 } }  (seconds in the file; hit = the moment the blade lands, at = when that should happen in our scene, loop = repeat it, blade: false = no sword trail). With no clip list, prints what each file holds.
 import fs from 'node:fs'; import path from 'node:path'; import * as THREE from 'three'; import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 globalThis.window ??= globalThis; globalThis.document ??= { createElementNS: () => ({ addEventListener() {}, removeEventListener() {}, style: {} }) }; const warn = console.warn; console.warn = () => {};
@@ -28,6 +29,10 @@ export function bake(o, R, c = {}) {
 if (import.meta.filename === path.resolve(process.argv[1] || '')) {
   const [dir, list, out = path.join(import.meta.dirname, '../moves/mocap.json')] = process.argv.slice(2), files = fs.readdirSync(dir, { recursive: true }).filter(f => /\.fbx$/i.test(f)); let R; const cache = {}, get = f => cache[f] ??= open(path.join(dir, f));
   if (!list) for (const f of files) { const o = get(f), a = o.animations.reduce((a, b) => !a || b.duration > a.duration ? b : a, null); console.log(f, rest(o) ? 'character' : '', a ? a.duration.toFixed(2) + ' s' : 'no motion'); delete cache[f]; }
+  else if (list === '--all') {                              // every animation whole, one file each, to choose from later
+    for (const f of files) { const o = open(path.join(dir, f)); if ((R = rest(o))) break; } if (!R) throw new Error('No file here holds a character.'); fs.mkdirSync(out, { recursive: true });
+    for (const f of files) { const o = open(path.join(dir, f)); if (!o.animations.some(a => a.duration > 0.1)) continue; const id = path.basename(f, path.extname(f)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); try { const c = bake(o, R); fs.writeFileSync(path.join(out, id + '.json'), JSON.stringify({ bones: NAMES, clips: { [id]: c } })); console.log(id, (c.n / c.fps).toFixed(2) + ' s'); } catch (e) { console.log('failed', f, e.message); } }
+  }
   else {
     for (const f of files) { R = rest(get(f)); if (R) break; delete cache[f]; } if (!R) throw new Error('No file here holds a character. Download one animation "With Skin".');
     const C = JSON.parse(fs.readFileSync(list)), res = { bones: NAMES, clips: {} }; for (const id in C) { const f = files.find(f => path.basename(f).toLowerCase() === C[id].file.toLowerCase()); if (!f) { console.log('missing', C[id].file); continue; } res.clips[id] = bake(open(path.join(dir, f)), R, C[id]); }
