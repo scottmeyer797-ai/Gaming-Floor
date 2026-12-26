@@ -1,0 +1,81 @@
+// Runs one written move with everything around it: the sparring partner, arrows, spells, sparks and dust.
+import * as THREE from 'three';
+import { Puppet, moveLength } from '../char/puppet.js'; import { bow } from '../char/classes.js'; import { knife, mage, shield, react, foe as FOE } from '../char/classes2.js'; import { Missiles, now, orb } from '../world/missiles.js'; import { KIND } from '../world/fx.js'; import { ELEMENT } from '../world/elements.js'; import { ROSTER } from './roster.js'; import { ASSETS } from '../assets/index.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a), { min, max, sin, cos } = Math;
+export const MOVES = {}; for (const [k, set, cls] of [['bow', bow, 'bow'], ['knife', knife, 'knife'], ['mage', mage, 'staff'], ['shield', shield, 'shield'], ['react', react, 'long']]) for (const id in set) MOVES[`${k}-${id}`] = { cls, d: 4.4, ...set[id] };
+for (const e in ELEMENT) MOVES['spell-' + e] = { ...MOVES['mage-charge'], element: e, single: 1 };
+
+export class Act {
+  constructor(scene, fx, id, kind, who, element = 'fire') {
+    const D = this.D = MOVES[id], M = this.M = D[kind === 'anime' ? 'anime' : 'ours']; this.fx = fx; this.scene = scene; this.el = D.element || element; this.clock = 0; this.hold = 0; this.gap = M.gap ?? D.gap; this.loops = [];
+    this.missiles = new Missiles(scene, fx); this.hero = new Puppet(ASSETS[who], who, scene, fx, D.cls); this.hero.charge(this.el); this.hero.put(0, -this.gap / 2, 0);
+    if (!D.solo) { const f = who === 'ren' ? 'alden' : 'ren'; this.foe = new Puppet(ASSETS[f], f, scene, fx, D.foeCls || 'long'); this.foe.charge(this.el === 'dark' ? 'light' : 'dark'); const back = D.behind; this.foe.put(0, back ? -this.gap / 2 - this.gap : this.gap / 2, back ? 0 : (M.away ?? D.away) ? 0 : Math.PI); }
+    this.length = moveLength(M) + (M.loop ? 0 : 0.35); this.queue = [...(M.ev || []).map(e => [e[0], e[1], e[2] || {}]), ...(M.foe || []).map(e => [e[0], 'foe', { act: e[1], ...e[2] }])].sort((a, b) => a[0] - b[0]); if (kind !== 'mixamo') this.hero.play(M);
+  }
+  get f() { return [this.hero.rig.root, this.foe ? this.foe.rig.root : V(0, 0, this.gap / 2)]; }
+  // for a recorded move: replaces the events and lets the caller drive the hero
+  script(ev, foe, length) { this.queue = [...(ev || []), ...(foe || []).map(e => [e[0], 'foe', { act: e[1], ...e[2] }])].map(e => [e[0], e[1], e[2] || {}]).sort((a, b) => a[0] - b[0]); this.length = length; }
+  step(dt, drive) {
+    if (this.hold > 0) { this.hold -= dt; dt = 0; } this.clock += dt; const eye = this.foe || (this.eye ||= { rig: { spot: (n, o) => o.set(0, 1.45, 3) } });
+    if (drive) drive(this.clock, dt); else this.hero.step(dt, eye); if (this.foe) this.foe.step(dt, this.D.behind ? null : this.hero);
+    while (this.queue.length && this.queue[0][0] <= this.clock) { const [, n, o] = this.queue.shift(); (n === 'foe' ? this.foe_ : this[n]).call(this, o); }
+    if (dt > 0) { const L = this.loops; this.loops = []; const keep = L.filter(f => f(dt) !== false); this.loops.unshift(...keep); } this.missiles.update(dt); this.fx.update(dt);
+  }
+  face(p = this.hero) { return V(sin(p.rig.yaw), 0, cos(p.rig.yaw)); }
+  spot(p, n) { return p.rig.spot(n || 'heart', V()); }
+  later(t, f) { this.loops.push(dt => (t -= dt) > 0 || (f(), false)); }
+  freeze({ dur }) { this.hold = dur; }
+  react(p, act, o = {}) { if (!p || !act) return; if (p === this.hero) return; p.play(FOE[act]); }
+  // ---- arrows and knives
+  shoot(o) {
+    const H = this.hero, B = H.off.group, k = H.size, from = V(0.02, 0.035, -0.12).multiplyScalar(k).applyQuaternion(B.quaternion).add(B.position), el = o.el ? this.el : null, dir = this.face();
+    H.jolt = max(H.jolt, 0.5); this.puff(from, dir, o.wind || o.big ? 1 : 0.4);
+    this.missiles.send({ kind: 'arrow', look: H.who, size: k, from, to: this.spot(this.foe, o.to), follow: () => this.spot(this.foe, o.to), speed: o.speed || 34, drop: o.drop ?? 0.004, element: el, colours: ROSTER[H.who].trail, onhit: (x, d) => { this.land(x, d, { act: o.act || 'flinch', el, big: o.big || el || o.act === 'flung' }); return { on: this.foe, bone: o.to === 'head' ? 'head' : /thigh/.test(o.to || '') ? o.to === 'lthigh' ? 'thighL' : 'thighR' : 'chest' }; } });
+    if (o.wind || o.big) this.fx.put(KIND.ring, V(from.x, 0.05, from.z), { size: 1.8, life: 0.4, c: '#ffffff' });
+  }
+  puff(x, dir, k) { for (let i = 0; i < 8 * k + 2; i++) this.fx.put(KIND.spark, x, { v: dir.clone().multiplyScalar(rnd(1, 5) * k).add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1))), size: 0.012, stretch: 0.08, life: rnd(0.1, 0.25), c: '#ffffff' }); }
+  up({ n = 1, el }) { const H = this.hero, from = V(0, 0.03, 0.1).applyQuaternion(H.off.group.quaternion).add(H.off.group.position); this.puff(from, UP, 1); for (let i = 0; i < n; i++) this.missiles.send({ kind: 'arrow', look: H.who, size: H.size, from: from.clone(), to: from.clone().addScaledVector(this.face(), 2.2 + i * 0.5).add(V((i - (n - 1) / 2) * 0.6, 11, 0)), speed: 30, element: el ? this.el : null, onhit: () => 'gone' }); }
+  rain({ n, dur, el }) {
+    const c = this.f[1].clone(); for (let i = 0; i < n; i++) { const hit = i < 3, a = rnd(0, 6.28), r = hit ? 0 : rnd(0.35, 1.7), to = hit ? this.spot(this.foe, ['head', 'left', 'right'][i]) : V(c.x + cos(a) * r, 0.02, c.z + sin(a) * r); this.missiles.send({ kind: 'arrow', look: this.hero.who, size: this.hero.size, from: to.clone().add(V(rnd(-0.6, 0.6), 9, -4.5)), to, wait: i / n * dur, speed: 30, element: el ? this.el : null, onhit: (x, d) => { if (hit) { this.land(x, d, { act: i === 2 && el ? 'blown' : 'flinch', el: el && this.el, big: el }); return { on: this.foe, bone: 'chest' }; } this.fx.dust(x.x, x.z, 2, { size: 0.7 }); if (el && Math.random() < 0.4) this.fx.burst(this.el, x, UP); } }); }
+  }
+  throw({ hand = 'main', to, speed = 22, n = 1, fan, act }) {
+    const H = this.hero, g = H[hand].group, from = g.position.clone(), side = V().crossVectors(this.face(), UP); H.empty[hand] = true;
+    for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2, on = !fan || Math.abs(k) < 1.5, at = this.spot(this.foe, to || ['heart', 'left', 'right'][i % 3]); if (!on) at.addScaledVector(side, k * 0.55).addScaledVector(this.face(), 2); this.missiles.send({ kind: 'knife', look: H.who, size: H.size, from: from.clone(), to: at, speed, whirl: fan ? 0.01 : 26, colours: ROSTER[H.who].trail, onhit: (x, d) => { if (!on) return 'gone'; this.land(x, d, { act: act || (n > 1 ? 'flung' : 'flinch') }); return { on: this.foe, bone: 'chest' }; } }); }
+  }
+  gone({ hand }) { this.hero.empty[hand] = true; } back({ hand, flash }) { this.hero.empty[hand] = false; if (flash) { const x = this.hero[hand].group.position; this.fx.star(x, 0.8, ELEMENT[this.el].c[1], 0.2); this.fx.motes(x, 14, ELEMENT[this.el].c[1]); } }
+  // ---- magic
+  bolt({ size = 0.16, speed = 18, from = 'staff', act = 'flinch', big, bend = 0 }) {
+    const H = this.hero, x = from === 'palm' ? H.palm() : H.tip(), side = V().crossVectors(this.face(), UP); this.fx.star(x, size * 3.4, ELEMENT[this.el].c[1], 0.14); this.fx.burst(this.el, x, this.face()); H.jolt = max(H.jolt, 0.6);
+    const target = () => this.spot(this.foe, 'heart'), m = this.missiles.send({ kind: 'bolt', from: x, to: target(), speed, size, element: this.el, onhit: (p, d) => this.land(p, d, { act, el: this.el, big: big || size > 0.2, size }) }); if (bend) { const mid = side.multiplyScalar(bend * 0.9); m.curve = mid; } else m.follow = target;
+  }
+  glyph({ dur }) { let t = 0; this.loops.push(dt => { t += dt; const x = this.hero.tip().addScaledVector(this.face(), 0.22); now(this.fx, KIND.rune, x, { v: this.face().multiplyScalar(1e-3), size: 0.62, c: ELEMENT[this.el].c[1] }, 0.17 * min(1, t / 0.15)); return t < dur; }); }
+  gather({ dur, big }) { let t = 0; const E = ELEMENT[this.el]; this.loops.push(dt => { t += dt; const A = this.hero.arrow?.group; if (A) { const x = V(0, 0.74, 0).multiplyScalar(A.scale.x).applyQuaternion(A.quaternion).add(A.position); orb(this.fx, x, this.el, (big ? 0.13 : 0.08) * min(1, t / dur)); if (Math.random() < 0.8) { const a = V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(0.7); this.fx.put(KIND.spark, x.clone().add(a), { v: a.multiplyScalar(-4.5), size: 0.016, stretch: 0.05, life: 0.2, c: E.c[1] }); } } return t < dur; }); }
+  wave({ dur, r = 1.9, full }) {                              // an arc of the element swept in front (or all the way round)
+    let t = 0; const T = this.missiles.ribbon(this.el), H = this.hero, c = H.rig.root; T.life *= 1.3; (this.missiles.fading ||= []).push({ ribbon: T, kind: 'wave' }); this.loops.push(dt => { const n = 4; for (let i = 0; i < n; i++) { t += dt / n; const k = min(1, t / dur), a = (full ? -Math.PI * 1.1 + k * 2 * Math.PI * 1.1 : -1.35 + k * 2.7), d = V(sin(a), 0, cos(a)), p = V(c.x, 0.85 + 0.25 * sin(k * 3), c.z); T.push(p.clone().addScaledVector(d, r * 0.45), p.clone().addScaledVector(d, r)); if (i % 2) this.fx.shed(this.el, p.clone().addScaledVector(d, r * 0.5), p.clone().addScaledVector(d, r), d.clone().multiplyScalar(4)); } return t < dur; });
+  }
+  crawl({ dur }) { const a = this.hero.rig.root.clone().addScaledVector(this.face(), 0.6), b = this.f[1].clone(); let t = 0; this.loops.push(dt => { t += dt; const x = V().lerpVectors(a, b, min(1, t / dur)); x.y = 0.06; this.fx.burst(this.el, x, UP); this.fx.dust(x.x, x.z, 1, { size: 0.8 }); return t < dur; }); }
+  pillar({ act, big }) {                                      // bursts out of the ground under the partner
+    const x = this.f[1].clone(), E = ELEMENT[this.el], T = [0, 1, 2].map(() => this.missiles.ribbon(this.el)); (this.missiles.fading ||= []).push(...T.map(ribbon => ({ ribbon }))); let t = 0; const H = big ? 3.4 : 2.4, R = big ? 0.75 : 0.5; this.fx.ring(x.x, x.z, big ? 3.6 : 2.6, E.c[1]); this.fx.dust(x.x, x.z, big ? 16 : 9, { size: 1.3 });
+    this.loops.push(dt => { t += dt; const k = min(1, t / 0.22); T.forEach((q, i) => { const a = i * 2.09 + t * 14, y = k * H; q.push(V(x.x + cos(a) * R * 0.25, y, x.z + sin(a) * R * 0.25), V(x.x + cos(a) * R, y + 0.1, x.z + sin(a) * R)); }); for (let i = 0; i < 4; i++) { const p = V(x.x + rnd(-R, R), rnd(0, k * H), x.z + rnd(-R, R)); orb(this.fx, p, this.el, rnd(0.10, 0.24) * (big ? 1.4 : 1) * (1 - t / 0.55)); this.fx.shed(this.el, p, p, V(0, 7, 0)); } return t < 0.5; }); this.land(this.spot(this.foe), UP, { act, el: this.el, big: 1 });
+  }
+  shatter() { const x = this.hero.palm().addScaledVector(this.face(), 0.3); for (let i = 0; i < 30; i++) this.fx.put(KIND.flare, x.clone().add(V(rnd(-0.8, 0.8), rnd(-0.8, 0.8), 0)), { v: V(rnd(-2, 2), rnd(-1, 2), 0).addScaledVector(this.face(), rnd(1, 5)), size: rnd(0.08, 0.2), life: rnd(0.2, 0.5), c: ELEMENT[this.el].c[1] }); }
+  fizzle() { const x = this.hero.tip(); for (let i = 0; i < 7; i++) this.fx.put(KIND.puff, x, { v: V(rnd(-0.3, 0.3), rnd(0.3, 1.0), rnd(-0.3, 0.3)), size: rnd(0.08, 0.2), grow: 0.4, life: rnd(0.5, 1), c: '#6a5a70' }); this.fx.sparks(x, UP, 6, { c: ELEMENT[this.el].c[1], spread: 1 }); }
+  poof() { const c = this.hero.rig.pos[0].clone(), E = ELEMENT[this.D.cls === 'staff' ? this.el : 'dark']; for (let i = 0; i < 16; i++) this.fx.put(KIND.puff, c.clone().add(V(rnd(-0.3, 0.3), rnd(-0.8, 0.7), rnd(-0.3, 0.3))), { v: V(rnd(-1, 1), rnd(0, 1), rnd(-1, 1)), size: rnd(0.2, 0.45), grow: 0.5, life: rnd(0.25, 0.55), drag: 3, c: this.D.cls === 'staff' ? E.c[2] : '#2a2038' }); this.fx.motes(c, 24, E.c[1]); }
+  glint({ from }) { const H = this.hero, A = H.arrow?.group || H.main.group, x = V(0, (from ? H.main.length : 0.74) * 0.98, 0).multiplyScalar(A.scale.x).applyQuaternion(A.quaternion).add(A.position); this.fx.flare(x, 0.6, '#ffffff', 0.3); }
+  // ---- contact
+  land(x, d, o) { const E = o.el && ELEMENT[o.el]; if (o.el) { this.fx.burst(o.el, x, d); if (o.big) { const s = o.size || 0.3; let t = 0; this.fx.ring(x.x, x.z, 3 + s * 4, E.c[1]); this.fx.dust(x.x, x.z, 10); this.loops.push(dt => { t += dt; for (let i = 0; i < 3; i++) orb(this.fx, x.clone().add(V(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(s * (1 + t * 6))), o.el, s * 0.8 * (1 - t / 0.22)); return t < 0.2; }); } } this.fx.wound(x, d, o.big ? 1.4 : 0.8); this.fx.star(x, o.big ? 1.0 : 0.55, E ? E.c[1] : '#fff0c0'); this.react(this.foe, o.act); }
+  hit({ at = 'heart', act = 'flinch', big, k = 1, magic, blunt }) { const x = this.spot(this.foe, at), d = V().subVectors(this.f[1], this.f[0]).setY(0).normalize(); if (magic) { this.fx.burst(this.el, x, d); } this.fx.star(x, (big ? 1.1 : 0.6) * k, blunt ? '#ffe9a0' : '#ffffff'); if (!blunt) this.fx.slash(x, big ? 2.2 : 1.2, rnd(-0.8, 0.8), ROSTER[this.hero.who].trail[0]); this.fx.sparks(x, d, big ? 22 : 10); if (blunt) this.fx.dust(this.f[1].x, this.f[1].z, 8); if (act !== 'late') this.react(this.foe, act); this.hold = max(this.hold, big ? 0.07 : 0.035); }
+  cross() { const x = this.spot(this.foe); this.fx.slash(x, 3, 0.75, '#ffffff', 0.3); this.fx.slash(x, 3, -0.75, '#ffffff', 0.3); }
+  clash({ from = 'main', k = 1 }) { const H = this.hero, p = H[from] || H.main, x = p.group.position.clone(); if (p.id === 'shield') x.add(V(0, 0.05, 0.09).applyQuaternion(p.group.quaternion)); else x.add(V(0, p.length * 0.6, 0).applyQuaternion(p.group.quaternion)); this.fx.star(x, 0.7 * k, '#ffd257'); this.fx.sparks(x, this.face().add(UP), 18 * k); H.jolt = k; this.hold = max(this.hold, 0.05); }
+  snap() { const x = this.missiles.list[0]?.x || this.spot(this.hero); this.fx.star(x, 0.8, '#ffffff'); this.fx.sparks(x, UP, 16); for (const m of [...this.missiles.list]) { m.span = m.t; } }
+  dust(o = {}) { const p = this.hero.rig.root; this.fx.dust(p.x, p.z, o.n || 5, o); }
+  ring({ size = 2, x = 0 }) { const p = this.hero.rig.root.clone().addScaledVector(this.face(), x); this.fx.ring(p.x, p.z, size, this.D.cls === 'staff' ? ELEMENT[this.el].c[1] : '#ffe9b8'); }
+  // ---- the partner's turn
+  foeShot(o) {
+    const F = this.foe, H = this.hero, B = F.off.group, from = V(0.02, 0.035, -0.12).applyQuaternion(B.quaternion).add(B.position), aim = this.spot(H, o.high ? 'head' : o.to), d = V().subVectors(aim, from).normalize(), past = o.miss ? aim.clone().addScaledVector(d, 4) : aim; if (o.miss) past.y = max(0.05, past.y - 0.4);
+    const speed = V().subVectors(aim, from).length() / 0.085; this.missiles.send({ kind: 'arrow', look: F.who, size: 1, from, to: past, speed, follow: o.miss ? undefined : () => o.block ? H.off.group.position.clone().add(V(0, 0.05, 0.08).applyQuaternion(H.off.group.quaternion)) : this.spot(H, o.to), colours: ROSTER[F.who].trail, onhit: (x, dir) => { if (o.miss) { this.fx.dust(x.x, x.z, 3); return; } if (o.cut) { this.fx.shards(x, UP, 5, '#c9a57a'); return 'gone'; } if (o.block) { this.fx.sparks(x, dir.clone().negate(), 14); this.fx.star(x, 0.6); H.jolt = 1; return { on: { rig: { b: () => 0, rot: [H.off.group.quaternion], pos: [H.off.group.position] } }, bone: 0 }; } this.fx.wound(x, dir, 1); this.fx.star(x, o.hard ? 1.1 : 0.6, '#fff0c0'); this.hold = o.hard ? 0.12 : 0.05; return { on: H, bone: 'chest' }; } });
+  }
+  foeBolt(o) { const F = this.foe, H = this.hero, el = F.el, x = F.tip(), guard = () => this.spot(H, 'heart').addScaledVector(this.face(), H.P.ward > 0.5 ? 0.62 : 0); this.fx.star(x, 0.6, ELEMENT[el].c[1]); this.missiles.send({ kind: 'bolt', element: el, size: o.big ? 0.30 : 0.20, from: x, to: guard(), follow: guard, speed: V().subVectors(guard(), x).length() / 0.26, onhit: (p, d) => { this.fx.burst(el, p, d); this.fx.star(p, 1.3, ELEMENT[el].c[1]); this.fx.ring(p.x, p.z, 2.8, ELEMENT[el].c[1]); H.jolt = 1.4; this.hold = 0.08; if (H.P.ward > 0.5) this.fx.sparks(p, d.clone().negate(), 30, { c: ELEMENT[this.el].c[1] }); } }); }
+  foe_(o) { this.foe.play(FOE[o.act]); if (o.act === 'shoot') this.later(0.36, () => this.foeShot(o)); if (o.act === 'cast') this.later(0.81, () => this.foeBolt(o)); if (o.act === 'stab') this.later(0.42, () => { const x = this.spot(this.hero, 'back'); this.fx.wound(x, this.face(this.foe), 1.2); this.fx.star(x, 0.8); this.hold = 0.07; }); }
+  dispose() { this.missiles.clear(); for (const t of this.missiles.spare) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); } this.hero.dispose(); this.foe?.dispose(); }
+}

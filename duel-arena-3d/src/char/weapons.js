@@ -1,8 +1,8 @@
 // Swords, built point by point. Origin = middle of the right hand, +Y = towards the tip, +Z = cutting edge.
 import * as THREE from 'three';
 import { toonMaterial, lineMaterial, paletteTexture, figureUniforms } from '../engine/toon.js';
-const M = { steel: 0, dark: 1, gold: 2, grip: 3, gem: 4, edge: 5 };
-class Builder {
+export const M = { steel: 0, dark: 1, gold: 2, grip: 3, gem: 4, edge: 5 };
+export class Builder {
   constructor() { this.p = []; this.n = []; this.m = []; this.i = []; }
   quad(a, b, c, d, mat, nor) {
     const u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => d[k] - a[k]); let n = nor || [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n) || 1; n = n.map(x => x / l);
@@ -28,6 +28,11 @@ class Builder {
         if (o.single) f([0, A.y, A.zb], [0, B.y, B.zb], [x(B), B.y, L(B, -1)], [x(A), A.y, L(A, -1)], M.dark); else f([0, A.y, A.zb], [0, B.y, B.zb], [x(B), B.y, L(B, -1)], [x(A), A.y, L(A, -1)], M.edge);
       }
     }
+  }
+  // a bent bar in the y-z plane: list of [y, z, half width in x, half thickness]
+  tube(pts, k, mat) {
+    const s = this.p.length / 3; pts.forEach((p, j) => { const a = pts[Math.max(0, j - 1)], b = pts[Math.min(pts.length - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ty = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; for (let q = 0; q < k; q++) { const g = q / k * 2 * Math.PI + Math.PI / 4, c = Math.cos(g), n = Math.sin(g); this.p.push(c * p[2], p[0] - tz * n * p[3], p[1] + ty * n * p[3]); this.n.push(c, -tz * n, ty * n); this.m.push(mat); } });
+    for (let j = 0; j < pts.length - 1; j++) for (let q = 0; q < k; q++) { const a = s + j * k + q, b = s + j * k + (q + 1) % k; this.i.push(a, a + k, b, b, a + k, b + k); }
   }
   box(c, h, mat, sh = 0) { const [x, y, z] = c, [a, b, d] = h, P = (i, j, k) => [x + i * a, y + j * b + sh * Math.abs(k), z + k * d]; this.quad(P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1), mat); this.quad(P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), P(-1, -1, -1), mat); this.quad(P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), mat); this.quad(P(-1, -1, 1), P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), mat); this.quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), mat); this.quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), mat); }
   done() {
@@ -58,7 +63,7 @@ const SHAPES = {
     b.lathe([[-0.258, 0.007, 0.008], [-0.240, 0.026, 0.029], [-0.214, 0.026, 0.029], [-0.196, 0.013, 0.015]], 8, M.gold); return b;
   },
 };
-const LOOKS = {
+export const LOOKS = {
   ren:     { steel: ['#dfe8f5', '#8b98b8'], dark: ['#b9c6dc', '#66739a'], edge: ['#f6fbff', '#a3b2d2'], gold: ['#f0c668', '#a9713a'], grip: ['#2b3a78', '#171c47'], gem: ['#e2363f', '#7c1535'] },
   sylwen:  { steel: ['#eafff6', '#8fb9b4'], dark: ['#c9ece2', '#6f9ea3'], edge: ['#ffffff', '#a9d6d0'], gold: ['#f7e3a1', '#b18a4e'], grip: ['#f4f1ea', '#a79dbb'], gem: ['#2fbf8f', '#146a62'] },
   borin:   { steel: ['#e8ddd0', '#8f7f86'], dark: ['#b9a99a', '#6a5a66'], edge: ['#fff6e6', '#b6a5a0'], gold: ['#d98b3f', '#8a4a2e'], grip: ['#5b3522', '#2f1a22'], gem: ['#38a6d8', '#1b5688'] },
