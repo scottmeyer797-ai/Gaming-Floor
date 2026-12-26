@@ -20,6 +20,15 @@ internet needed, no cost. Start with **Lesson** (old Alden teaches every move), 
 | First or third person | V | press right stick |
 | Pause / sound off | Esc / M | Start |
 
+| Hide everything (for recording) | U | |
+| Rematch | T | |
+
+**Weapons.** Any skin can carry any weapon. Bow and staff: left click shoots or casts from afar and strikes up close, E is the
+slow strong shot. Knives: left click throws one from afar. The shield guards heart and ribs together.
+
+**Making a video.** After a duel choose **Watch replay**, then a camera, a length and **Tall 9:16** or **Wide 16:9**, then
+**Save video**. It saves an MP4 or WebM to the downloads folder, in Chrome or Edge. Options has "Who plays you": the computer.
+
 ## What comes from Scott's decisions
 
 - Fixed fatal weak spots: heart, head, left ribs, right ribs, both thighs, and the back (only from behind).
@@ -40,13 +49,13 @@ internet needed, no cost. Start with **Lesson** (old Alden teaches every move), 
 - The heart is the slowest strike; a guard raised at the last moment is a "perfect block"; a kick breaks a guard.
 - Third person is the starting camera, first person is one key away, because the camera is still undecided.
 
-Not in here yet: shields, bows, magic, more than two fighters, online play. No token, no money, nothing is sent anywhere.
+Not in here yet: more than two fighters, online play. No token, no money, nothing is sent anywhere.
 
 ## For whoever builds on it
 
 ```
 npm install
-npm test          # 21 checks of the fight rules, no graphics needed
+npm test          # 26 checks of the fight rules, no graphics needed
 npm run build     # writes dist/duel-arena-3d.html
 ```
 
@@ -64,7 +73,11 @@ npm run build     # writes dist/duel-arena-3d.html
 - `node tools/soak.mjs game` runs whole fights with exactly what the game uses.
 - `src/char/anime.js` is a second style for every move, timed the way anime fights are (hold, cross the middle in a few frames, freeze). An `Actor` uses it when its `style` is `'anime'`; `FLAIR` in `src/game/rules.js` gives that fighter its own rhythm (longer wind-ups, dashes that reach further, quicker chains, being thrown further), so choosing the style also changes how the fight plays. `src/char/echo.js` draws the afterimages. The moves page shows each version in its own window with its own opponent. `moves/clips.js` names and links the clip studied for each move; no footage is in this project. `node tools/soak.mjs anime` runs whole fights with it.
 - `tools/` sculpts the fighters (`npm run bake` writes `src/assets/`), cuts the fonts, builds the page and takes test pictures.
-  Every model, picture and sound is made by code in this folder. Nothing was downloaded except three.js and three fonts.
+  Every model is made by code in this folder. Downloaded: three.js, three fonts and some recorded sounds (below).
+- `tools/skins.mjs` sculpts the eight skins after Scott's approved paintings (one look each; skins change looks only and use the human numbers).
+- `src/assets/art/` holds small copies of those paintings for the menus. `src/assets/sounds/` holds recorded sounds, all CC0 (no credit needed): Kenney Impact Sounds, Kenney RPG Audio, StarNinjas 20 Sword Sound Effects.
+- `src/play/replay.js` records a duel, plays it back with its own cameras and films it.
+- Open the built page with `#measure` at the end of its address to measure the frame rate in five fights.
 - Options and ladder progress are kept by the browser on that PC.
 
 three.js is under the MIT licence. Reggae One, Yuji Boku and Saira Extra Condensed are under the SIL Open Font License; the
