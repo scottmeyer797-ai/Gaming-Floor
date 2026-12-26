@@ -12,8 +12,8 @@ const turnVec = (q, out) => { const s = q.w < 0 ? -1 : 1, n = Math.hypot(q.x, q.
 
 export class Actor {
   constructor(asset, fighter, scene, o = {}) {
-    this.f = fighter; this.model = new Model(asset, o); this.rig = new Rig(this.model); this.sword = new Sword(fighter.weapon, fighter.weaponId, asset.meta.name);
-    scene.add(this.model.group, this.sword.group); this.scene = scene; this.time = Math.random() * 5; this.jolt = 0; this.joltV = 0; this.off = null; this.offB = new THREE.Vector3(); this.offBV = new THREE.Vector3(); this.mode = ''; this.blinkAt = 2; this.ready = 1; this.ground = null; this.expr = 'calm';
+    this.f = fighter; this.model = new Model(asset, o); this.rig = new Rig(this.model); this.sword = o.sword || new Sword(fighter.weapon, fighter.weaponId, asset.meta.name);
+    scene.add(this.model.group, this.sword.group); this.scene = scene; this.time = Math.random() * 5; this.jolt = 0; this.joltV = 0; this.over_ = null; this.offB = new THREE.Vector3(); this.offBV = new THREE.Vector3(); this.mode = ''; this.blinkAt = 2; this.ready = 1; this.ground = null; this.expr = 'calm';
     this.head = new THREE.Vector3(); this.style = fighter.style;
     if (o.live && motion()) { this.live = new Live(this); this.rig.layer = (P, dt) => this.live.apply(P, dt); }
   }
@@ -44,19 +44,19 @@ export class Actor {
     const f = this.f, a = f.act; this.time += dt; if (dt > 0) this.jolt *= Math.exp(-11 * dt);
     const mode = a.name === 'idle' || a.name === 'recoil' ? (f.guard.on ? 'guard-' + f.guard.spot : f.armed ? f.winT !== undefined ? 'win' : f.running ? 'run' : 'idle' : 'fists') : a;
     if (this.style === 'anime' && !this.live) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); Anime.heading(f, [f.vx * c - f.vz * s, f.vx * s + f.vz * c], dt, this.mem ||= {}); }
-    const P = this.choose(foe); if (a.name !== 'idle' && a.name !== 'recoil' && a.name !== 'feint') P.loco = 0;
+    const P = this.choose(foe); if (a.name !== 'idle' && a.name !== 'recoil' && a.name !== 'feint' && !P.stay) P.loco = 0;
     // moves flow into each other: whatever the body was doing, position and speed, is carried over and dies away like a damped spring
     const now = flat(P), B = blade(P, new THREE.Quaternion());
     if (mode !== this.mode) {
       if (this.out) {
         const ti = KEYS.slice(0, KEYS.indexOf('tumble')).reduce((s, k) => s + (Array.isArray(P[k]) ? P[k].length : 1), 0);
-        this.off = this.out.map((v, i) => v - now[i]); this.offV = this.outV ? this.outV.map(v => M.clamp(v, -9, 9)) : now.map(() => 0); if (Math.abs(this.off[ti]) > 2) this.off[ti] = this.offV[ti] = 0;
+        this.over_ = this.out.map((v, i) => v - now[i]); this.offV = this.outV ? this.outV.map(v => M.clamp(v, -9, 9)) : now.map(() => 0); if (Math.abs(this.over_[ti]) > 2) this.over_[ti] = this.offV[ti] = 0;
         turnVec(q1.copy(B).invert().premultiply(this.outB), this.offB); if (this.outBV) this.offBV.copy(this.outBV).clampLength(0, 22); else this.offBV.set(0, 0, 0);
       }
       const span = typeof mode === 'string' ? (mode.startsWith('guard') ? 0.14 : mode === 'win' ? 0.42 : 0.32) : a.name === 'strike' ? Math.min(0.24, (a.wind || 0.3) * 0.55) : a.name === 'dodge' || a.name === 'hurt' ? 0.11 : a.name === 'dead' ? 0.14 : 0.17; this.stiff = 4.6 / span; this.mode = mode;
     }
-    if (this.off) {
-      const w = this.stiff, d = Math.exp(-w * dt); for (let i = 0; i < now.length; i++) { const x = this.off[i], c = this.offV[i] + w * x; this.off[i] = (x + c * dt) * d; this.offV[i] = (this.offV[i] - c * w * dt) * d; now[i] += this.off[i]; } unflat(P, now);
+    if (this.over_) {
+      const w = this.stiff, d = Math.exp(-w * dt); for (let i = 0; i < now.length; i++) { const x = this.over_[i], c = this.offV[i] + w * x; this.over_[i] = (x + c * dt) * d; this.offV[i] = (this.offV[i] - c * w * dt) * d; now[i] += this.over_[i]; } unflat(P, now);
       v1.copy(this.offB).multiplyScalar(w).add(this.offBV); this.offB.addScaledVector(v1, dt).multiplyScalar(d); this.offBV.addScaledVector(v1, -w * dt).multiplyScalar(d); const an = this.offB.length(); if (an > 1e-4) B.premultiply(q1.setFromAxisAngle(v2.copy(this.offB).divideScalar(an), an));
     }
     if (dt > 0) { if (this.out) { this.outV = now.map((v, i) => (v - this.out[i]) / dt); this.outBV = turnVec(q1.copy(this.outB).invert().premultiply(B), new THREE.Vector3()).divideScalar(dt); } } this.out = now; this.outB = B.clone();

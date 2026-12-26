@@ -1,6 +1,6 @@
 // Puts one duel on screen: runs the rules, moves the fighters, and turns everything that happens into sparks, sound, words and camera moves.
 import * as THREE from 'three';
-import { Duel, clamp, lerp } from '../game/duel.js'; import { Brain, TEMPERS } from '../game/brain.js'; import { Actor } from '../char/actor.js'; import { ASSETS } from '../assets/index.js'; import { ROSTER } from './roster.js';
+import { Duel, clamp, lerp } from '../game/duel.js'; import { Brain, TEMPERS } from '../game/brain.js'; import { Actor } from '../char/actor.js'; import { ASSETS } from '../assets/index.js'; import { ROSTER } from './roster.js'; import { ARMED, Armed } from '../char/armed.js'; import { Shots, magicOf } from './shots.js';
 const V = () => new THREE.Vector3(), p0 = V(), p1 = V(), p2 = V(), p3 = V(), dir = V(), tmp = V();
 export function otherColours(pal) {                          // a second outfit for mirror matches
   const c = new THREE.Color(), h = {}; const turn = (s, d) => { c.set(s).getHSL(h); c.setHSL((h.h + 0.45) % 1, h.s * 0.85, clamp(h.l * d, 0, 1)); return '#' + c.getHexString(); };
@@ -12,13 +12,13 @@ export class Match {
     this.g = g; this.o = o; const scene = g.stage.scene, F = c => { const r = ROSTER[c.who]; return { name: r.name, race: c.race || r.race, weapon: c.weapon || r.weapon, level: c.level, style: c.style ?? 'anime', tell: c.tell, noLastStand: c.noLastStand, bandages: c.bandages }; };
     this.cfg = [a, b]; this.duel = new Duel(F(a), F(b), { seed: (Math.random() * 1e9) | 0, random: Math.random, immortal: o.immortal ?? null, gap: o.gap ?? 2.7 }); this.f = this.duel.f;
     if (o.axis !== undefined) { const s = Math.sin(o.axis), c = Math.cos(o.axis), g0 = o.gap ?? 2.7; this.f.forEach((q, i) => { q.x = s * (i ? g0 : -g0); q.z = c * (i ? g0 : -g0); q.yaw = o.axis + (i ? Math.PI : 0); }); }
-    this.actors = [a, b].map((c, i) => new Actor(ASSETS[c.who], this.f[i], scene, { live: c.style === undefined, ...(i && a.who === b.who ? { pal: otherColours(ASSETS[c.who].meta.pal) } : {}) }));
+    this.actors = [a, b].map((c, i) => new (ARMED.includes(this.f[i].weaponId) ? Armed : Actor)(ASSETS[c.who], this.f[i], scene, { live: c.style === undefined, fx: g.fx, element: c.element ?? magicOf(c.who), ...(i && a.who === b.who ? { pal: otherColours(ASSETS[c.who].meta.pal) } : {}) }));
     this.brains = [a, b].map((c, i) => c.temper ? new Brain(this.duel, this.f[i], o.react && o.react !== 1 ? { ...TEMPERS[c.temper], react: TEMPERS[c.temper].react * o.react } : TEMPERS[c.temper], Math.random) : null);
-    this.lost = [0, 0]; this.had = this.f.map(f => f.blood); this.hold = 0; this.slow = 1; this.slowLeft = 0; this.t = 0; this.log = []; this.quiet = o.quiet; this.active = o.active ?? true; this.stepAt = [0, 0]; this.beatAt = 0; this.dripAt = [0, 0]; this.auraAt = 0; this.endAt = null; this.listeners = []; this.view = o.view ?? 0; this.speedK = 0; this.focus = [0.5, 0.5];
-    [a, b].forEach((c, i) => { const r = ROSTER[c.who], t = g.fx.trails[i]; t.dress(c.element ?? r.element, r.trail); if (this.f[i].style === 'anime') t.life *= 1.6; t.pts = []; });
+    this.shots = new Shots(this); this.lost = [0, 0]; this.had = this.f.map(f => f.blood); this.hold = 0; this.slow = 1; this.slowLeft = 0; this.t = 0; this.log = []; this.quiet = o.quiet; this.active = o.active ?? true; this.stepAt = [0, 0]; this.beatAt = 0; this.dripAt = [0, 0]; this.auraAt = 0; this.endAt = null; this.listeners = []; this.view = o.view ?? 0; this.speedK = 0; this.focus = [0.5, 0.5];
+    [a, b].forEach((c, i) => { const r = ROSTER[c.who], t = g.fx.trails[i]; for (const q of [t, g.fx.trails[2 + i]]) { q.dress(c.element ?? r.element, r.trail); if (this.f[i].style === 'anime') q.life *= 1.6; q.pts = []; } });
     for (let k = 0; k < 2; k++) this.actors.forEach((x, i) => x.update(0, this.actors[1 - i]));
   }
-  dispose() { this.actors.forEach(a => a.dispose()); this.g.fx.trails.forEach(t => { t.pts = []; t.mesh.visible = false; }); }
+  dispose() { this.shots.dispose(); this.actors.forEach(a => a.dispose()); this.g.fx.trails.forEach(t => { t.pts = []; t.mesh.visible = false; }); }
   on(fn) { this.listeners.push(fn); }
   freeze(s) { this.hold = Math.max(this.hold, s); }
   slowmo(k, s) { this.slow = k; this.slowLeft = s; }
@@ -36,7 +36,7 @@ export class Match {
       if (this.duel.over && this.winner === undefined) { this.winner = this.duel.winner; this.endAt = this.t; }
       if (this.winner !== undefined && this.duel.cause) { const w = this.f[this.winner]; if (this.t - this.endAt > (this.duel.cause === 'heart' ? 1.0 : 0.8)) { if (w.act.name !== 'idle') { w.act = { name: 'idle', t: 0, dur: 0 }; } w.winT = (w.winT ?? 0) + dt; } }
     }
-    this.actors.forEach((a, i) => a.update(dt, this.actors[1 - i])); this.after(dt, real);
+    this.actors.forEach((a, i) => a.update(dt, this.actors[1 - i])); this.shots.update(dt); this.after(dt, real);
   }
   // small continuous things: trails, footsteps, dripping blood, glow of the last stand
   after(dt, real) {
@@ -45,17 +45,17 @@ export class Match {
       const f = x.f, a = f.act, T = fx.trails[i];
       if (dt > 0) {
         x.bladeEnds(p0, p1); const tip = x.lastTip ||= p1.clone(), v = tip.distanceTo(p1) / dt; tip.copy(p1);
-        const hot = (a.name === 'strike' || a.name === 'disarm') && f.armed && a.t > a.wind * 0.5 && a.t < a.wind + 0.20; const el = this.cfg[i].element ?? ROSTER[this.cfg[i].who].element; if (el && f.armed) { if (hot && v > 5) fx.shed(el, p0, p1, tmp.subVectors(p1, x.wasTip || p1).divideScalar(dt)); else fx.smoulder(el, p0, p1, dt); } (x.wasTip ||= p1.clone()).copy(p1); if (hot && v > 3.2) T.push(p0, p1); x.tipSpeed = v;
-        if (hot && !a.sung && a.wind - a.t < 0.13) { a.sung = true; sound.play('whoosh' + { thin: 0, long: 1, great: 2 }[f.weaponId], { v: 0.55, rate: f.last.active ? 1.15 : 1 }); }
-        if (a.name === 'strike' && a.spot === 'heart' && !a.glint && a.t > a.wind * 0.30) { a.glint = true; fx.flare(p1, 0.9, ROSTER[this.cfg[i].who].trail[0], 0.34); if (i !== this.view) sound.play('tick', { v: 0.8, rate: 1.9, wet: 0.6 }); }
+        const hot = !a.far && (a.name === 'strike' || a.name === 'disarm') && f.armed && a.t > a.wind * 0.5 && a.t < a.wind + 0.20; const el = this.cfg[i].element ?? ROSTER[this.cfg[i].who].element; if (el && f.armed) { if (hot && v > 5) fx.shed(el, p0, p1, tmp.subVectors(p1, x.wasTip || p1).divideScalar(dt)); else fx.smoulder(el, p0, p1, dt); } (x.wasTip ||= p1.clone()).copy(p1); if (hot && v > 3.2) T.push(p0, p1); x.tipSpeed = v; if (x.offEnds?.(p2, p3)) { const w = x.offTip ||= p3.clone(); if (hot && w.distanceTo(p3) / dt > 3.2) fx.trails[2 + i].push(p2, p3); w.copy(p3); }
+        if (hot && !a.sung && a.wind - a.t < 0.13) { a.sung = true; sound.play({ thin: 'whoosh0', long: 'whoosh1', great: 'whoosh2', knife: 'knife' + f.chain % 2, shield: a.cut === 'bash' ? 'whoosh2' : 'whoosh0' }[f.weaponId] || 'whoosh1', { v: 0.55, rate: f.last.active ? 1.15 : 1 }); }
+        if (a.name === 'strike' && !a.far && a.spot === 'heart' && !a.glint && a.t > a.wind * 0.30) { a.glint = true; fx.flare(p1, 0.9, ROSTER[this.cfg[i].who].trail[0], 0.34); if (i !== this.view) sound.play('tick', { v: 0.8, rate: 1.9, wet: 0.6 }); }
         const L = x.rig.landed; if (L && x.ready >= 1) { const pos = L.pos || L.now || L; if (this.t - this.stepAt[i] > 0.09) { this.stepAt[i] = this.t; sound.play('step', { v: f.running ? 0.34 : 0.16, rate: f.raceId === 'orc' ? 0.78 : f.raceId === 'elf' ? 1.2 : 1, pan: this.pan(f) }); if (f.running) fx.dust(f.x, f.z, 2, { size: 0.7, speed: 0.5 }); } }
         if (a.name === 'dodge' && a.kind === 'slide' && a.t < a.dur * 0.7) fx.dust(f.x, f.z, 1, { size: 0.9, dx: -a.dx * 1.2, dz: -a.dz * 1.2 });
         if (f.wounds.length && !f.dead && this.t > this.dripAt[i]) { this.dripAt[i] = this.t + clamp(0.5 / f.wounds.length, 0.08, 0.5) * (0.6 + Math.random() * 0.8); const w = f.wounds[Math.random() * f.wounds.length | 0]; fx.drip(x.rig.spot(w.spot, tmp)); }
         if (x.dropped) { x.dropped = false; if (f.act.name !== 'dead') { sound.play('drop', { v: 0.5 }); fx.dust(x.sword.group.position.x, x.sword.group.position.z, 4); fx.sparks(x.sword.group.position, tmp.set(0, 1, 0), 6, { push: 0.4 }); } }
       }
       if (x.style === 'anime') {
-        x.trailBehind(dt, ROSTER[this.cfg[i].who].trail[1]); const slam = a.cut === 'over' || a.cut === 'leap';
-        if (a.name === 'strike' && !a.gust && a.wind - a.t < 0.10) { a.gust = true; fx.dust(f.x, f.z, 9, { size: 1.1, speed: 1.5 }); }
+        x.trailBehind(dt, ROSTER[this.cfg[i].who].trail[1]); const slam = a.cut === 'over' || a.cut === 'leap' || a.cut === 'plunge' || a.cut === 'bash';
+        if (a.name === 'strike' && !a.far && !a.gust && a.wind - a.t < 0.10) { a.gust = true; fx.dust(f.x, f.z, 9, { size: 1.1, speed: 1.5 }); }
         if (a.name === 'strike' && a.landed && !a.boom) { a.boom = true; if (slam) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); fx.ring(f.x + s * 0.9, f.z + c * 0.9, a.cut === 'leap' ? 4.2 : 3); fx.dust(f.x + s * 0.9, f.z + c * 0.9, 12, { size: 1.2, speed: 2.2 }); } }
         if (a.name === 'strike' && a.through && dt > 0) fx.dust(f.x, f.z, 1, { size: 0.9 });
       }
@@ -73,7 +73,7 @@ export class Match {
   }
   show(e) {
     const { fx, sound, eye, stage, arena, hud } = this.g, by = this.actors[e.by], other = this.actors[1 - e.by], f = by.f, d = other.f, mine = e.by === this.view, word = (...a) => this.quiet || hud?.word(...a), hot = this.quiet ? 0.3 : 1; dir.set(d.x - f.x, 0, d.z - f.z).normalize();
-    const at = V(), heavy = f.weaponId === 'great' ? 1.35 : f.weaponId === 'thin' ? 0.75 : 1;
+    const at = V(), heavy = f.weaponId === 'great' ? 1.35 : f.weaponId === 'thin' || f.weaponId === 'knife' ? 0.75 : 1; if (this.shots.event(e, by, other, at)) return;
     switch (e.type) {
       case 'guard': if (!e.moved) sound.play('tick', { v: 0.12, rate: 0.6 }); break;
       case 'feint': sound.play('dodge', { v: 0.25, rate: 1.5 }); break;
@@ -81,7 +81,7 @@ export class Match {
       case 'kick': sound.play('dodge', { v: 0.35, rate: 1.2 }); break;
       case 'evade': if (e.close) { word('ヒュッ', 'CLOSE DODGE', this.chest(other, at), '#bfe8ff', 0.7); this.slowmo(0.35, 0.28 * hot); eye.kick = -3; } break;
       case 'block': {                                        // by = the one who blocked, so the strike came from the other
-        this.crossing(other, by, at); dir.negate(); const k = e.soft ? 0.4 : d.weaponId === 'great' ? 1.4 : d.weaponId === 'thin' ? 0.8 : 1; by.hitBlade(k); if (!e.soft) { fx.star(at, 0.75 * k, '#ffd257'); fx.sparks(at, tmp.copy(dir).multiplyScalar(-0.4).setY(0.5), 16 * k | 0); sound.play(d.weaponId === 'great' ? 'heavy' : 'clang', { v: 0.62, pan: this.pan(f) }); } else sound.play('punch', { v: 0.4 });
+        this.crossing(other, by, at); dir.negate(); if (f.weaponId === 'shield' && !e.soft) sound.play('shieldblock', { v: 0.8, pan: this.pan(f) }); const k = e.soft ? 0.4 : d.weaponId === 'great' ? 1.4 : d.weaponId === 'thin' ? 0.8 : 1; by.hitBlade(k); if (!e.soft) { fx.star(at, 0.75 * k, '#ffd257'); fx.sparks(at, tmp.copy(dir).multiplyScalar(-0.4).setY(0.5), 16 * k | 0); if (f.weaponId !== 'shield') sound.play(d.weaponId === 'great' ? 'heavy' : 'clang', { v: 0.62, pan: this.pan(f) }); } else sound.play('punch', { v: 0.4 });
         this.freeze(0.035 * k); eye.shake(0.26 * k * hot); fx.dust(f.x, f.z, 3, { size: 0.6 }); if (e.worn) { word('ギギッ', 'BLADE WORN OUT', at, '#ff9a5a', 0.7); } else if (k > 1) word('ガァン', '', at, '#ffe08a', 0.75); break;
       }
       case 'perfect': {
@@ -91,7 +91,7 @@ export class Match {
       case 'clash': this.crossing(by, other, at); fx.star(at, 2.0, '#ffe08a', 0.24); fx.flare(at, 1.9, '#fff0c0', 0.26); fx.sparks(at, tmp.set(0, 1, 0), 40, { spread: 6 }); fx.ring((f.x + d.x) / 2, (f.z + d.z) / 2, 4.2); sound.play('clash', { v: 0.85, wet: 0.4 }); this.freeze(0.11); eye.shake(0.7 * hot); this.flash('#fff4d8', 0.4 * hot, 0.08); this.speedK = 0.8 * hot; this.aimLines(at); word('ガキィン', 'CLASH', at, '#ffe08a', 1.2); arena.roar(0.6); break;
       case 'plate': other.rig.spot('heart', at); fx.star(at, 1.2 * heavy, '#ffd9a0', 0.2); fx.sparks(at, dir, 22); if (e.broken) { fx.shards(at, dir, 16, '#c9d2e4'); fx.motes(at, 6, '#ffe9a0'); } sound.play('plate', { v: 0.8 }); this.freeze(0.08); eye.shake(0.5 * hot); word('バキィン', e.broken ? 'HEART PLATE BROKEN' : 'HEART PLATE CRACKED', at, '#ffd9a0', 1.0); other.flash = 0.05; other.flashC = '#ffffff'; arena.roar(0.5); break;
       case 'hit': {
-        other.rig.spot(e.spot, at); { const by = this.cfg[e.by], el = by.element ?? ROSTER[by.who].element; if (el) fx.burst(el, at, dir); } const last = d.act.name === 'dead' || e.deep; fx.wound(at, tmp.copy(dir).setY(0.25), heavy * (e.spot === 'back' || e.spot === 'head' ? 1.2 : 1)); fx.slash(at, 1.9 * heavy, Math.random() * 0.9 - 0.45 + (e.spot === 'head' ? 1.3 : 0.4), '#ff5a5a'); fx.star(at, 0.7 * heavy, '#ff6a5a', 0.14); sound.play('slash', { v: 0.75, pan: this.pan(d) }); if (heavy > 1) sound.play('thud', { v: 0.6 });
+        other.rig.spot(e.spot, at); { const by = this.cfg[e.by], el = by.element ?? ROSTER[by.who].element; if (el) fx.burst(el, at, dir); } const last = d.act.name === 'dead' || e.deep; fx.wound(at, tmp.copy(dir).setY(0.25), heavy * (e.spot === 'back' || e.spot === 'head' ? 1.2 : 1)); if (!e.shot) fx.slash(at, 1.9 * heavy, Math.random() * 0.9 - 0.45 + (e.spot === 'head' ? 1.3 : 0.4), '#ff5a5a'); fx.star(at, 0.7 * heavy, '#ff6a5a', 0.14); sound.play(e.shot ? f.weaponId === 'staff' ? 'thud' : 'arrowhit' : 'slash', { v: 0.75, pan: this.pan(d) }); if (heavy > 1) sound.play('thud', { v: 0.6 });
         if (!this.quiet) hud?.damage?.(e.deep ? 'FATAL' : Math.max(1, Math.round(this.lost[1 - e.by])), at, !mine, e.deep || e.spot === 'head' || e.spot === 'back');
         other.flash = 0.045; other.flashC = '#ffffff'; this.freeze(0.055 * heavy); eye.shake((mine ? 0.34 : 0.55) * heavy * hot); if (!mine) { this.flash('#c01020', 0.30 * hot, 0.16); } eye.kick = mine ? -2 : 2; if (!last) word(['ザシュッ', 'ズバッ', 'ザクッ'][Math.random() * 3 | 0], e.spot === 'back' ? 'BACK' : '', at, mine ? '#ffffff' : '#ff6a6a', 0.62 + 0.18 * heavy); arena.roar(0.35); break;
       }

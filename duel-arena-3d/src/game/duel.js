@@ -2,7 +2,7 @@
 // so the same code can be tested by letting two computer fighters duel thousands of times.
 import {
   STAR, SPOT_RULES, WEAPONS, RACES, RING, MOVE, DODGES, STAMINA, GUARD, DISARM, KICK, PUNCH,
-  BLEED, PATCH, THIGH_SLOW, LAST_STAND, LEVEL_EDGE, CLASH_WINDOW, BUFFER, FLAIR } from './rules.js';
+  BLEED, PATCH, THIGH_SLOW, LAST_STAND, LEVEL_EDGE, CLASH_WINDOW, BUFFER, FLAIR, BODY } from './rules.js';
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -59,13 +59,13 @@ export class Duel {
   constructor(a, b, opts = {}) {
     this.f = [new Fighter(a), new Fighter(b)];
     this.random = opts.random || seeded(opts.seed ?? 1);
-    this.time = 0; this.events = []; this.over = false; this.winner = null; this.cause = null;
+    this.time = 0; this.events = []; this.shots = []; this.shotId = 0; this.over = false; this.winner = null; this.cause = null;
     this.immortal = opts.immortal || null;        // lessons: these fighters cannot die
     const gap = opts.gap ?? 2.6;
     this.f[0].z = -gap; this.f[1].z = gap; this.f[1].yaw = Math.PI;
     this.f.forEach((f, i) => { f.id = i; f.now = 0; f.foe = this.f[1 - i]; });
   }
-  say(type, by, extra) { this.events.push({ type, by: by.id, t: this.time, ...extra }); }
+  say(type, by, extra) { this.events.push({ type, by: by.id, t: this.time, ...(this.arriving && { shot: this.arriving }), ...extra }); }
   takeEvents() { const e = this.events; this.events = []; return e; }
 
   // ---- numbers that depend on the fighter's state
@@ -89,7 +89,12 @@ export class Duel {
     if (f.last.active) n *= 0.35;
     f.stamina = Math.max(STAMINA.floor, f.stamina - n); f.spent = this.time;
   }
-  guarding(f, spot) { return f.guard.on && f.guard.spot === spot && this.time >= f.guard.ready; }
+  guarding(f, spot) { return f.guard.on && this.time >= f.guard.ready && (f.guard.spot === spot || !!f.weapon.wide && BODY.includes(spot) && BODY.includes(f.guard.spot)); }
+  // too far away for the blade: this strike is a shot, a throw or a spell
+  far(f) { const w = f.weapon.far; return f.armed && w && this.dist() > w.from ? w : null; }
+  // the shot of this fighter that is still in the air, and the seconds until a strike or shot arrives
+  flying(f) { return this.shots.find(s => s.by === f); }
+  eta(f) { const a = f.act, s = this.flying(f); return s ? s.at - this.time : a.name === 'strike' && !a.landed ? a.wind - a.t + (a.far ? this.dist() / f.weapon.far.speed : 0) : Infinity; }
 
   // ---- one step of the fight
   step(dt) {
@@ -98,6 +103,7 @@ export class Duel {
     for (const f of this.f) { f.now = this.time; this.control(f, dt); }
     for (const f of this.f) this.advance(f, dt);
     for (const f of this.f) this.body(f, dt);
+    this.arrivals();
     this.separate();
   }
 
@@ -163,6 +169,7 @@ export class Duel {
     }
     if (name === 'disarm') {
       if (!f.armed) return this.punch(f, i.aim);
+      if (this.far(f)?.big) return this.strike(f, i.aim, true);
       this.spend(f, STAMINA.disarm);
       this.start(f, 'disarm', 0, { wind: DISARM.windup * f.weapon.windup / 0.34 * Math.sqrt(f.tell) / this.speed(f) });
       f.act.dur = f.act.wind + DISARM.recover / this.speed(f); return this.say('disarmTry', f);
@@ -170,7 +177,8 @@ export class Duel {
     if (name === 'dodge') return this.dodge(f);
   }
 
-  strike(f, aim) {
+  strike(f, aim, big) {
+    const far = this.far(f); if (far) return this.shoot(f, aim, far, big);
     const chained = f.act.name === 'strike' && f.act.result !== 'whiff' ? f.chain + 1 : 0;
     const spot = this.isBehind(f) ? 'back' : aim, r = SPOT_RULES[spot], sp = this.speed(f);
     const wind = f.weapon.windup * r.wind * f.tell * (f.style !== 'anime' ? chained ? 0.88 : 1 : !chained ? FLAIR.wind : chained > 2 ? FLAIR.last : FLAIR.chain) / sp;
@@ -180,9 +188,39 @@ export class Duel {
     f.chain = chained; f.stats.strikes++;
     this.say('windup', f, { spot, wind });
   }
+  shoot(f, aim, far, big) {
+    const chained = !big && f.act.name === 'strike' && f.act.far ? f.chain + 1 : 0, w = big ? { ...far, ...far.big } : far, sp = this.speed(f), from = f.act;
+    const wind = w.windup * SPOT_RULES[aim].wind * f.tell * (chained ? 0.68 : 1) / sp, low = aim === 'lthigh' || aim === 'rthigh';
+    const cut = big ? 'charge' : f.running || from.name === 'dodge' ? 'moving' : far.kind === 'bolt' && low ? 'slam' : chained ? 'quick' : 'shot';
+    this.spend(f, w.cost * (1 + 0.12 * chained));
+    this.start(f, 'strike', wind + w.recover / sp, { wind, spot: aim, aim, cut, far: true, big: !!big, shot: w, landed: false, result: null });
+    f.chain = chained; f.stats.strikes++; this.say('windup', f, { spot: aim, wind, far: true, big: !!big });
+  }
+  loose(f) {
+    const a = f.act, fly = this.dist() / a.shot.speed; a.result = 'shot';
+    if (Math.abs(wrap(this.toFoe(f) - f.yaw)) > 0.7) { a.result = 'whiff'; return this.say('whiff', f, { spot: a.spot }); }
+    const s = { id: ++this.shotId, by: f, spot: a.aim, w: a.shot, at: this.time + fly, power: this.power(f) * lerp(0.8, 1, this.freshness(f)) }; this.shots.push(s);
+    this.say('loose', f, { id: s.id, spot: a.aim, kind: a.shot.kind, big: a.big, cut: a.cut, time: fly });
+  }
+  arrivals() {
+    for (const s of this.shots.filter(q => q.at <= this.time)) {
+      this.shots.splice(this.shots.indexOf(s), 1); if (this.over) continue; const f = s.by, d = f.foe, w = s.w; this.arriving = s.id;
+      const spot = this.isBehind(f) ? 'back' : s.spot;
+      if (this.evades(d, s.spot)) { d.stats.dodged++; const close = d.act.t < 0.17; if (close) d.stamina = Math.min(d.maxStamina, d.stamina + 10); this.say('evade', f, { spot, close }); }
+      else if (spot !== 'back' && d.armed && this.guarding(d, spot)) {
+        const clean = d.guard.clean && this.time - d.guard.ready <= GUARD.perfect; d.stats[clean ? 'perfect' : 'blocked']++;
+        if (clean) d.stamina = Math.min(d.maxStamina, d.stamina + GUARD.perfectGain); else { this.spend(d, w.push * s.power * (d.weapon.soak ?? 1)); if (!d.weapon.soak) d.edge = Math.max(0, d.edge - 3); this.shove(f, d, 0.6 + w.push * 0.06); this.start(d, 'recoil', GUARD.defenderRecoil, { spot }); }
+        this.say('block', d, { spot, clean });
+      } else { f.stats.landed++; this.wound(f, d, spot, w.cut * s.power, w.bleed, w.hurt, w.armor ?? 1); }
+      this.arriving = null;
+    }
+  }
   // Which kind of cut this is. It only changes how the strike looks, never its timing, reach or damage.
   chooseCut(f, spot, chained) {
-    const was = f.act, low = spot === 'lthigh' || spot === 'rthigh';
+    const was = f.act, w = f.weaponId, low = spot === 'lthigh' || spot === 'rthigh';
+    if (w === 'bow' || w === 'staff') return 'near';
+    if (w === 'knife') return f.running ? 'plunge' : spot === 'back' ? 'back' : spot === 'heart' || was.name === 'dodge' ? 'lunge' : chained >= 3 ? 'cross' : low ? 'low' : chained % 2 ? 'slash2' : 'slash';
+    if (w === 'shield') return f.running ? 'bash' : spot === 'heart' ? 'lunge' : low ? 'low' : chained >= 2 ? 'bash' : chained ? 'slash2' : 'slash';
     if (spot === 'heart') return 'thrust';
     if (f.running) return low ? 'sweep' : 'leap';
     if (low) return 'sweep';
@@ -241,7 +279,7 @@ export class Duel {
     if (f.act !== a) return;
     if (a.wind !== undefined && !a.landed && a.t >= a.wind) {
       a.landed = true;
-      if (a.name === 'strike') this.resolveStrike(f);
+      if (a.name === 'strike') a.far ? this.loose(f) : this.resolveStrike(f);
       else if (a.name === 'kick') this.resolveKick(f);
       else if (a.name === 'punch') this.resolvePunch(f);
       else if (a.name === 'disarm') this.resolveDisarm(f);
@@ -274,7 +312,7 @@ export class Duel {
       return this.say('evade', f, { spot: a.spot, close });
     }
     const da = d.act;
-    if (da.name === 'strike' && !da.landed && da.wind - da.t < CLASH_WINDOW && this.inReach(d, d.weapon.reach + 0.1, 0.9)) {
+    if (da.name === 'strike' && !da.far && !da.landed && da.wind - da.t < CLASH_WINDOW && this.inReach(d, d.weapon.reach + 0.1, 0.9)) {
       a.result = da.result = 'clash'; da.landed = true;
       this.shove(f, d, 2.2); this.shove(d, f, 2.2);
       this.start(f, 'stagger', 0.42, { why: 'clash' }); this.start(d, 'stagger', 0.42, { why: 'clash' });
@@ -298,7 +336,7 @@ export class Duel {
     }
     a.result = 'block'; d.stats.blocked++;
     a.dur = a.t + GUARD.attackerRecoil / sp;
-    this.spend(d, w.push * this.power(f)); d.edge = Math.max(0, d.edge - w.wear);
+    this.spend(d, w.push * this.power(f) * (d.weapon.soak ?? 1)); d.edge = Math.max(0, d.edge - (d.weapon.wide ? w.wear * 0.35 : w.wear));
     this.shove(f, d, 1.0 + w.push * 0.07);
     this.say('block', d, { spot, worn: d.edge <= 0 });
     if (d.edge <= 0) {                                         // a worn-out blade no longer stops everything
@@ -404,22 +442,23 @@ export class Duel {
   body(f, dt) {
     const i = f.input, a = f.act, s = Math.sin(f.yaw), c = Math.cos(f.yaw);
     let wx = 0, wz = 0, turn = MOVE.turn, face = this.toFoe(f);
-    const moving = (i.mx || i.mz) && (a.name === 'idle' || a.name === 'feint' || a.name === 'recoil');
+    const aiming = a.name === 'strike' && a.far, moving = (i.mx || i.mz) && (a.name === 'idle' || a.name === 'feint' || a.name === 'recoil' || aiming && a.shot.move);
     f.running = false;
     if (moving) {
       const n = Math.max(1, Math.hypot(i.mx, i.mz)), mx = i.mx / n, mz = i.mz / n;
       const fy = this.toFoe(f), fs = Math.sin(fy), fc = Math.cos(fy);
-      if (i.sprint && !i.guard) {
+      if (i.sprint && !i.guard && !aiming) {
         const v = MOVE.sprint * (f.style === 'anime' ? FLAIR.sprint : 1) * this.walk(f) * lerp(0.7, 1, clamp(f.tired * 3, 0, 1));
         wx = (fs * mz - fc * mx) * v; wz = (fc * mz + fs * mx) * v;
         face = Math.atan2(wx, wz); f.running = true; this.spend(f, STAMINA.sprint * dt);
       } else {
-        const k = this.walk(f) * (f.guard.on ? MOVE.guard : 1);
+        const k = this.walk(f) * (f.guard.on ? MOVE.guard : aiming ? a.big ? 0.22 : 0.5 : 1);
         const along = mz * (mz > 0 ? MOVE.forward : MOVE.back) * k, across = mx * MOVE.side * k;
         wx = fs * along - fc * across; wz = fc * along + fs * across;
       }
     }
-    if (a.name === 'strike' || a.name === 'kick' || a.name === 'punch' || a.name === 'disarm') {
+    if (aiming) turn = a.landed ? MOVE.turnWindup : MOVE.turn;
+    else if (a.name === 'strike' || a.name === 'kick' || a.name === 'punch' || a.name === 'disarm') {
       turn = a.landed || a.wind - a.t < 0.1 ? MOVE.turnCommitted : MOVE.turnWindup;
       // step into the strike: close the last bit of distance as the blade comes round
       if (!a.landed && a.t > a.wind * 0.35) {
@@ -429,7 +468,7 @@ export class Duel {
       }
     } else if (a.name === 'stagger' || a.name === 'hurt') turn = MOVE.turnHurt;
     else if (a.name === 'dead') turn = 0;
-    if (a.name === 'strike' && f.style === 'anime') return this.dash(f, a, dt);
+    if (a.name === 'strike' && !aiming && f.style === 'anime') return this.dash(f, a, dt);
     if (a.name === 'dodge') {
       const e = t => 1 - Math.pow(1 - clamp(t / a.dur, 0, 1), a.kind === 'side' || a.kind === 'back' ? 2.4 : 1.7);
       const step = a.dist * (e(a.t) - e(a.t - dt));
@@ -446,8 +485,8 @@ export class Duel {
   }
   // anime style: sink back a little, be gone, be there. A flat cut goes right past the opponent and stops with its back to them
   dash(f, a, dt) {
-    const s = Math.sin(f.yaw), c = Math.cos(f.yaw), left = a.wind - a.t, leap = a.cut === 'leap', burst = leap ? a.wind * 0.88 : FLAIR.burst; let v = 0, turn = a.landed ? 0 : left < burst ? 3 : MOVE.turn;
-    if (!a.landed) { if (left < burst) { const gap = this.dist() - (this.reach(f, f.weapon.reach) - 0.42); v = gap > 0 ? Math.min(gap / Math.max(dt, left), FLAIR.dash[a.cut] / burst) : 0; } else if (!f.chain) v = -0.45; }
+    const s = Math.sin(f.yaw), c = Math.cos(f.yaw), left = a.wind - a.t, leap = a.cut === 'leap' || a.cut === 'plunge', burst = leap ? a.wind * 0.88 : FLAIR.burst; let v = 0, turn = a.landed ? 0 : left < burst ? 3 : MOVE.turn;
+    if (!a.landed) { if (left < burst) { const gap = this.dist() - (this.reach(f, f.weapon.reach) - 0.42); v = gap > 0 ? Math.min(gap / Math.max(dt, left), (FLAIR.dash[a.cut] ?? 2) / burst) : 0; } else if (!f.chain) v = -0.45; }
     else if (a.cut === 'flat' && !f.chain && a.result !== 'block' && a.result !== 'perfect') { a.past ??= this.dist() + FLAIR.past; const go = a.past * Math.min(1, dt / 0.10); a.gone = (a.gone || 0) + go; if (a.gone <= a.past + 0.01) { v = go / dt; a.through = true; } else a.through = false; }
     if (a.landed && a.t > a.wind + (a.dur - a.wind) * 0.70) turn = 13;
     f.vx = s * v; f.vz = c * v; f.x += f.vx * dt; f.z += f.vz * dt; if (a.landed) f.vx = f.vz = 0; this.drift(f, dt);

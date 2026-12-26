@@ -46,7 +46,7 @@ export class Brain {
     const { d, f, t } = this, foe = f.foe, i = f.input, now = d.time;
     i.mx = 0; i.mz = 0; i.sprint = false; i.patch = false; i.guard = false;
     if (d.over || f.dead) return;
-    const dist = d.dist(), reach = d.reach(f, f.weapon.reach), foeReach = d.reach(foe, foe.weapon.reach);
+    const far = f.weapon.far?.keep ? f.weapon.far : null, dist = d.dist(), reach = d.reach(f, f.weapon.reach), foeReach = d.reach(foe, foe.weapon.reach);
 
     // ---- notice what the opponent starts, after a delay
     if (foe.act !== this.seen) {
@@ -70,12 +70,14 @@ export class Brain {
         if (r.how === 'wrong') r.spot = FRONT_SPOTS[Math.floor(this.rnd() * 6)];
         r.hold = now + this.between(0.45, 0.75);
       }
-      const live = foe.act === r.act && !foe.act.landed;
-      if (r.how === 'dodge') {
-        if (live && dist < foeReach + 0.7) { i.mx = this.side; i.mz = this.chance(0.25) ? -1 : 0; f.press('dodge'); if (i.mz) i.mx = 0; }
+      const shot = r.act.far, eta = d.eta(foe), live = shot ? eta < 9 : foe.act === r.act && !foe.act.landed;
+      if (shot && live) r.hold = now + 0.2;
+      if (r.how === 'dodge' && shot && live && eta > 0.2) { /* the arrow is not here yet */ }
+      else if (r.how === 'dodge') {
+        if (live && (shot || dist < foeReach + 0.7)) { i.mx = this.side; i.mz = this.chance(0.25) ? -1 : 0; f.press('dodge'); if (i.mz) i.mx = 0; }
         this.reply = null; if (i.mx || i.mz) return;
-      } else if (r.how === 'none' || now > r.hold || (foe.act.landed && now > r.at + 0.15)) this.reply = null;
-      else if (r.how !== 'perfect' || !live || foe.act.wind - foe.act.t < 0.15) { i.aim = r.spot; i.guard = true; this.circle(i, dist, reach, 0.25); return; }
+      } else if (r.how === 'none' || now > r.hold || (!shot && foe.act.landed && now > r.at + 0.15) || (shot && !live)) this.reply = null;
+      else if (r.how !== 'perfect' || !live || (shot ? eta : foe.act.wind - foe.act.t) < 0.15) { i.aim = r.spot; i.guard = true; if (shot && !far) i.mz = 1; else this.circle(i, dist, reach, 0.25); return; }
     }
 
     // ---- keep a chain or a feint going
@@ -128,7 +130,7 @@ export class Brain {
     if (foe.act.name === 'patch') return this.rush(i, dist, reach);
     if (open && this.openSeen !== foe.act) { this.openSeen = foe.act; this.punish = this.chance(t.punish) ? now + t.react * 0.7 : 0; }
     if (open && this.punish && now > this.punish && f.stamina > 14) {
-      if (dist < reach + 0.2) { i.aim = this.chooseTarget(); f.press('strike'); this.punish = 0; this.nextAttack = now + this.between(...t.pace); return; }
+      if (dist < (far ? far.range : reach + 0.2)) { i.aim = this.chooseTarget(); f.press('strike'); this.punish = 0; this.nextAttack = now + this.between(...t.pace); return; }
       if (dist < reach + 1.3) { i.mz = 1; return; }
     }
     // a foe who hides behind the guard gets kicked or disarmed
@@ -138,6 +140,16 @@ export class Brain {
     }
     if (this.wantKick && now < this.wantKick) { if (dist < 1.5) { f.press('kick'); this.wantKick = 0; } else i.mz = 1; return; }
 
+    // ---- bow and staff: keep the distance, get away when somebody comes close, take the slow strong shot when there is time for it
+    if (far && dist < far.from + 0.5 && now > (this.away || 0) && f.stamina > 18) {
+      this.away = now + this.between(0.9, 1.8); const r = this.rnd(), wall = Math.hypot(f.x, f.z) > 7.4;
+      if (r < 0.5) { i.mx = wall || this.chance(0.5) ? this.side : 0; i.mz = i.mx ? 0 : -1; f.press('dodge'); return; }
+      if (r < 0.72 && dist < 1.6) { f.press('kick'); return; }
+      if (dist < reach + 0.2) { i.aim = this.chooseTarget(); f.press('strike'); return; }
+    }
+    if (far && now > this.nextAttack && dist > far.from && (f.tired > 0.28 || f.last.active)) {
+      i.aim = this.chooseTarget(); f.press(dist > 4.2 && f.tired > 0.5 && this.chance(0.28) ? 'disarm' : 'strike'); this.feintLeft = this.chance(t.feint * 0.5) ? 0.55 : 0; this.nextAttack = now + this.between(...t.pace) * (f.last.active ? 0.35 : 0.8); return;
+    }
     // ---- start an attack when the time has come and there is breath for it
     const eager = f.last.active ? 0.35 : 1;
     if (now > this.nextAttack && (f.tired > 0.3 || f.last.active)) {
@@ -153,7 +165,7 @@ export class Brain {
   }
 
   rush(i, dist, reach) {
-    if (dist < reach + 0.15) { i.aim = this.chooseTarget(); this.f.press('strike'); } else { i.mz = 1; i.sprint = dist > reach + 0.8; }
+    if (dist < reach + 0.15 || this.f.weapon.far?.keep) { i.aim = this.chooseTarget(); this.f.press('strike'); } else { i.mz = 1; i.sprint = dist > reach + 0.8; }
   }
   guardNow(now) {
     if (now > this.guardUntil || this.guardUntil === undefined) { this.guardOn = this.chance(0.35 + this.t.read * 0.55); this.guardUntil = now + this.between(0.5, 1.3); }
@@ -170,10 +182,15 @@ export class Brain {
   circle(i, dist, reach, k) {
     const now = this.d.time, f = this.f;
     if (now > this.turnAt) { this.turnAt = now + this.between(0.8, 2.4); if (this.chance(0.45)) this.side *= -1; this.idle = this.chance(0.3); }
+    const far = f.weapon.far;
+    if (far?.keep) {                             // stay at shooting distance, and slide along the wall instead of backing into it
+      const r = Math.hypot(f.x, f.z), wall = r > 7.2; i.mx = this.idle && !wall ? 0 : this.side * k; i.mz = dist > far.keep + 1.4 ? 1 : dist < far.keep - 0.8 ? wall ? -0.2 : -1 : 0;
+      if (wall && dist < far.keep) { const y = wrap(Math.atan2(-f.x, -f.z) - this.d.toFoe(f)); i.mx = -Math.sign(Math.sin(y)) || 1; if (dist < 3.4 && f.stamina > 25) i.sprint = true; } return;
+    }
     const want = reach + 0.45;
     i.mx = this.idle ? 0 : this.side * k;
     i.mz = dist > want + 0.35 ? 1 : dist < want - 0.5 ? -0.8 : 0;
-    if (dist > 6) i.sprint = i.mz > 0;
+    if (dist > (f.foe.weapon.far?.keep ? 3.4 : 6)) i.sprint = i.mz > 0 && f.stamina > 20;
     i.mx = clamp(i.mx, -1, 1);
   }
 }

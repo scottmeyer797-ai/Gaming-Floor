@@ -19,12 +19,18 @@ function compile(move, base) {
   return { base: pose(base), rows, T, dur: T[n - 1], at(t) { const P = {}; let i = 0; while (i < n - 1 && T[i + 1] <= t + 1e-6) i++; for (const k of STEP) P[k] = rows[i][k]; for (const [k, f] of smooth) { const u = t - (LATE[k] || 0); P[k] = Array.isArray(f) ? f.map(g => g(u)) : f(u); } return P; } };
 }
 const DIRS = ['b', 'e', 'lb', 'le'], made = new WeakMap(), ready = (move, base) => made.get(move) || made.set(move, compile(move, base)).get(move);
+export const clip = ready;
+// lays a sampled move over a body that is already standing or walking
+export function layOn(P, K, B, w = 1) {
+  for (const k in EXTRA) P[k] = k === 'seen' ? K[k] : K[k] * w; for (const k in K) if (k in EXTRA) continue; else if (STEP.includes(k)) P[k] = K[k]; else if (Array.isArray(K[k])) for (let i = 0; i < K[k].length; i++) P[k][i] += (K[k][i] - B[k][i]) * w; else P[k] += (K[k] - B[k]) * w; for (const k of DIRS) P[k] = norm(P[k]);
+  if (P.up > 0.004) { P.fm = 1; P.pivot += P.up; P.hip[1] += P.up; P.fl[1] += P.up; P.fr[1] += P.up; } return P;
+}
 export const moveLength = move => move.keys[move.keys.length - 1][0];
 
 export class Puppet {
   constructor(asset, who, scene, fx, cls) {
     this.who = who; this.cls = cls; this.kit = KIT[cls]; this.scene = scene; this.fx = fx; this.model = new Model(asset); this.rig = new Rig(this.model); this.time = Math.random() * 5; this.group = new THREE.Group(); scene.add(this.model.group, this.group); this.size = this.rig.ka;
-    const K = this.kit; this.main = K.main === 'sword' ? new Sword({ blade: 0.95 }, 'long', who) : K.main ? new Prop(K.main, who) : null; this.off = K.off ? new Prop(K.off, who) : null; if (K.off === 'bow') this.arrow = new Prop('arrow', who); if (K.quiver) this.quiver = new Prop('quiver', who); for (const p of [this.main, this.off, this.arrow, this.quiver]) if (p) this.group.add(p.group);
+    const K = this.kit; this.main = K.main === 'sword' ? new Sword({ blade: 0.95 }, K.off === 'shield' ? 'arm' : 'long', who) : K.main ? new Prop(K.main, who) : null; this.off = K.off ? new Prop(K.off, who) : null; if (K.off === 'bow') this.arrow = new Prop('arrow', who); if (K.quiver) this.quiver = new Prop('quiver', who); for (const p of [this.main, this.off, this.arrow, this.quiver]) if (p) this.group.add(p.group);
     this.model.show('plate', !(cls === 'staff' || cls === 'knife')); this.trails = [new Trail(scene), new Trail(scene)]; for (const t of this.trails) t.dress(null, ROSTER[who].trail); this.tips = [V(), V()]; this.seen = 1; this.blink = 2; this.empty = {}; this.f = { armed: true, weaponId: this.stance(), tired: 0, wounds: [], running: false };
   }
   stance() { return this.cls === 'swap' ? 'long' : this.cls; }
