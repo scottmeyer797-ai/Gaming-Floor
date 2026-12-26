@@ -30,7 +30,7 @@ export const WEAPONS = {
   },
   long: {
     name: 'Longsword', blurb: 'Balanced. No weakness.',
-    windup: 0.34, recover: 0.38, cost: 12, cut: 16, bleed: 1.0, armor: 1, reach: 2.2, blade: 1.02,
+    windup: 0.31, recover: 0.38, cost: 12, cut: 16, bleed: 1.0, armor: 1, reach: 2.3, blade: 1.02,
     guardMove: 0.08, push: 12, wear: 7, hurt: 0.40, twoHands: true,
   },
   great: {
@@ -43,12 +43,12 @@ export const WEAPONS = {
   // wide: heart and ribs are guarded together. soak: how much of a blocked blow the arms feel.
   shield: {
     name: 'Sword and shield', blurb: 'Safest. The shield covers heart and ribs.',
-    windup: 0.36, recover: 0.36, cost: 12, cut: 12.5, bleed: 0.9, armor: 1, reach: 2.05, blade: 0.8,
+    windup: 0.31, recover: 0.32, cost: 12, cut: 12.5, bleed: 0.9, armor: 1, reach: 2.05, blade: 0.8,
     guardMove: 0.09, push: 12, wear: 6, hurt: 0.40, twoHands: false, wide: true, soak: 0.55,
   },
   knife: {
     name: 'Two knives', blurb: 'Very fast up close. Throws one from afar.',
-    windup: 0.24, recover: 0.26, cost: 7, cut: 7, bleed: 0.75, armor: 1, reach: 1.7, blade: 0.35,
+    windup: 0.27, recover: 0.3, cost: 7, cut: 7, bleed: 0.75, armor: 1, reach: 1.7, blade: 0.35,
     guardMove: 0.05, push: 6, wear: 4, hurt: 0.28, twoHands: false, soak: 1.25,
     far: { from: 4.4, range: 9, windup: 0.40, recover: 0.42, cost: 13, cut: 6, bleed: 0.5, hurt: 0.22, speed: 21, push: 5, kind: 'knife', move: true },
   },
@@ -56,14 +56,14 @@ export const WEAPONS = {
     name: 'Bow', blurb: 'Fights from afar. Weak when cornered.',
     windup: 0.34, recover: 0.42, cost: 10, cut: 5, bleed: 0.2, armor: 1, reach: 1.9, blade: 0.6,
     guardMove: 0.10, push: 9, wear: 9, hurt: 0.42, twoHands: true, soak: 1.45,
-    far: { from: 2.5, range: 19, keep: 5.6, windup: 0.56, recover: 0.34, cost: 11, cut: 10.5, bleed: 0.7, hurt: 0.30, speed: 27, push: 9, kind: 'arrow', move: true,
+    far: { from: 2.5, range: 19, keep: 5.6, windup: 0.72, recover: 0.44, cost: 15, cut: 8.5, bleed: 0.7, hurt: 0.18, speed: 27, push: 9, kind: 'arrow', move: true,
            big: { windup: 1.05, cost: 22, cut: 22, bleed: 1.2, hurt: 0.62, push: 22, armor: 2 } },
   },
   staff: {
     name: 'Staff', blurb: 'Magic from afar. Slow spells hit hard.',
     windup: 0.40, recover: 0.44, cost: 11, cut: 6, bleed: 0.1, armor: 1, reach: 2.25, blade: 1.0,
     guardMove: 0.10, push: 13, wear: 3, hurt: 0.46, twoHands: true, wide: true, soak: 1.2,
-    far: { from: 2.9, range: 19, keep: 5.2, windup: 0.62, recover: 0.40, cost: 15, cut: 14, bleed: 0.55, hurt: 0.42, speed: 14, push: 13, kind: 'bolt',
+    far: { from: 2.9, range: 19, keep: 5.2, windup: 0.78, recover: 0.5, cost: 19, cut: 11.5, bleed: 0.55, hurt: 0.26, speed: 14, push: 13, kind: 'bolt',
            big: { windup: 1.25, cost: 30, cut: 29, bleed: 1.0, hurt: 0.70, push: 26, armor: 2 } },
   },
 };
