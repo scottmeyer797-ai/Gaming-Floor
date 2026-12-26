@@ -1,0 +1,26 @@
+// The anime clip studied for each move of the anime style (src/char/anime.js): timing and body shape only. The clips themselves are not in this project.
+// move: [series, post on sakugabooru.com, second to watch from, what was taken from it]
+window.CLIPS = {
+  diag: ['Demon Slayer: Mugen Train', 157513, 0, 'a long still coil, then across the floor in one burst and a freeze in the lunge'],
+  flat: ['Samurai Champloo, episode 25', 143939, 1, 'a dash straight through the opponent, frozen on the far side'],
+  rise: ['Rurouni Kenshin (2023), episode 33', 270853, 7, 'crouched over a dragging blade, then ripping upward off the ground'],
+  over: ['Dororo (2019), episode 21', 79361, 0, 'arched back with the sword behind the head, then all the weight dropped'],
+  sweep: ['Rurouni Kenshin: Trust and Betrayal, part 2', 192168, 1, 'dropping almost to the floor and spinning through at ankle height'],
+  thrust: ['Rurouni Kenshin (2023), opening', 231736, 2, 'blade level by the ear, then one long line shot across the arena'],
+  spin: ['Vinland Saga, episode 24', 308328, 0, 'two full turns in the air, coat first and sword last'],
+  leap: ['Ninja Scroll: The Series, episode 13', 247863, 0, 'high over the ground, a somersault, then landing in a crouch'],
+  combo: ['Rurouni Kenshin (2023), episode 7', 234946, 0, 'cuts from left and right with no pause between them, then a spin'],
+  idle: ['Ninja Scroll: The Series, episode 13', 247862, 13, 'wide, low and almost motionless, blade upright'],
+  walk: ['Vinland Saga season 2, episode 14', 225237, 1, 'an unhurried walk with the sword hanging from one hand'],
+  circle: ['Samurai 7, episode 5', 114483, 19, 'walking side-on, only the eyes on the opponent'],
+  sprint: ['Dororo (2019), opening', 68529, 3, 'chest almost level, arms and sword trailing behind'],
+  side: ['Sword Art Online II, episode 21', 157431, 13, 'dropping right under the swing instead of around it'],
+  back: ['Demon Slayer, episode 21', 85764, 16, 'a floating backflip, knees up'],
+  slide: ['Sword Art Online: Alicization, opening', 213254, 1, 'skating in on one knee, sword held out to the side'],
+  roll: ['Demon Slayer, episode 14', 81937, 9, 'a tight little ball that goes round twice'],
+  guard: ['Bleach: Hell Verse', 121468, 0, 'braced low and shoved back by every blow'],
+  kick: ['Rurouni Kenshin (2023), episode 11', 237086, 4, 'a full turn with the leg coming through high'],
+  disarm: ['Sword Art Online: Ordinal Scale', 255658, 3, 'slipping inside with the back half turned, then unwinding'],
+  hurt: ['Jujutsu Kaisen, episode 17', 174905, 1, 'thrown off the feet, head and arms last'],
+  fall: ['Naruto Shippuden, episode 211', 251124, 8, 'a frozen moment on the feet, then knees, then folding over'],
+};
