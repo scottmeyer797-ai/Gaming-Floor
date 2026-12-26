@@ -25,7 +25,7 @@ export const SPOT_RULES = {
 export const WEAPONS = {
   thin: {
     name: 'Thin sword', blurb: 'Fastest. Needs more hits.',
-    windup: 0.30, recover: 0.32, cost: 9, cut: 8.5, bleed: 0.55, armor: 1, reach: 2.05, blade: 0.96,
+    windup: 0.26, recover: 0.27, cost: 9, cut: 8.5, bleed: 0.55, armor: 1, reach: 2.05, blade: 0.96,
     guardMove: 0.05, push: 8, wear: 5, hurt: 0.32, twoHands: false,
   },
   long: {
@@ -35,8 +35,8 @@ export const WEAPONS = {
   },
   great: {
     name: 'Greatsword', blurb: 'Slow. Breaks armor and still wounds.',
-    windup: 0.46, recover: 0.48, cost: 16, cut: 29, bleed: 1.5, armor: 2, reach: 2.6, blade: 1.42,
-    guardMove: 0.14, push: 22, wear: 11, hurt: 0.52, twoHands: true,
+    windup: 0.50, recover: 0.60, cost: 17, cut: 26, bleed: 1.5, armor: 2, reach: 2.6, blade: 1.42,
+    guardMove: 0.14, push: 16, wear: 8, hurt: 0.52, twoHands: true,
   },
 };
 
