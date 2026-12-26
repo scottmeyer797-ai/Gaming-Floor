@@ -63,6 +63,10 @@ export class Actor {
     this.face(dt); this.placeSword(P, dt); this.head.copy(this.model.u.uHeadPos.value);
     this.model.show('plate', f.armor.heart > 0);
   }
+  // plays recorded motion instead of the fight (only the move review page does this)
+  replay(mocap, id, t, dt, o) {
+    this.time += dt; mocap.pose(this.rig, id, t, dt, o); this.face(dt); const g = this.sword.group, s = this.rig.sword; g.position.copy(s.pos); g.quaternion.copy(s.q); this.head.copy(this.model.u.uHeadPos.value);
+  }
   // the body has weight: it leans into a start, rocks back when it stops, and settles
   weight(P, dt) {
     const f = this.f, L = this.lag ||= { x: 0, z: 0, vx: 0, vz: 0 }, s = Math.sin(f.yaw), c = Math.cos(f.yaw), tx = f.vx * c - f.vz * s, tz = f.vx * s + f.vz * c, h = Math.min(dt, 1 / 30), w = 15, z = 0.62;

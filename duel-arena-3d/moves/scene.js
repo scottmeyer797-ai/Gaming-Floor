@@ -1,6 +1,6 @@
 // The move viewer's 3D side: the real arena, the real fight rules and the real fighters, playing one move over and over.
 import * as THREE from 'three';
-import { Stage } from '../src/engine/stage.js'; import { Arena } from '../src/world/arena.js'; import { Effects } from '../src/world/fx.js'; import { Match } from '../src/play/match.js'; import { Duel } from '../src/game/duel.js'; import { ROSTER } from '../src/play/roster.js';
+import { Stage } from '../src/engine/stage.js'; import { Arena } from '../src/world/arena.js'; import { Effects } from '../src/world/fx.js'; import { Match } from '../src/play/match.js'; import { Duel } from '../src/game/duel.js'; import { ROSTER } from '../src/play/roster.js'; import { Actor } from '../src/char/actor.js'; import { Mocap } from '../src/char/mocap.js'; import { ASSETS } from '../src/assets/index.js';
 
 // run: [seconds, what the player does]. gap: half the starting distance. az, d, y: where the camera starts. solo: keep the camera on the fighter.
 const go = (o, t = 0) => [t, f => Object.assign(f.input, o)], tap = (name, t = 0.45, aim) => [t, f => { if (aim) f.input.aim = aim; f.press(name); }];
@@ -18,7 +18,7 @@ const SCENES = {
   hurt: { foe: [tap('strike', 0.3, 'left'), tap('strike', 1.5, 'head')], run: [], gap: 1.0, dur: 3.0, az: 62, d: 4.3 },
   fall: { foe: [tap('strike', 0.3, 'heart')], run: [], gap: 1.0, dur: 4.2, az: 70, d: 5.2, mortal: 1 },
 };
-const silent = new Proxy({}, { get: () => () => 0 }), WEAPON = { ren: 'long', sylwen: 'thin', borin: 'great', garrok: 'great' };
+const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), silent = new Proxy({}, { get: () => () => 0 }), WEAPON = { ren: 'long', sylwen: 'thin', borin: 'great', garrok: 'great' };
 
 export class Viewer {
   async start(canvas, box, o = {}) {
@@ -28,22 +28,38 @@ export class Viewer {
     let drag = null; canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener('pointermove', e => { if (!drag) return; this.spin.az -= (e.clientX - drag[0]) * 0.009; this.spin.up = Math.max(-0.35, Math.min(1.2, this.spin.up + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
     canvas.addEventListener('wheel', e => { if (!e.ctrlKey && !e.shiftKey) return; e.preventDefault(); this.spin.zoom = Math.max(0.6, Math.min(1.7, this.spin.zoom * (1 + e.deltaY * 0.001))); }, { passive: false });
   }
+  // Recorded motion to compare with. show: 'ours', 'mixamo' or 'both' (the same fighter twice, side by side; the opponent is hidden and nothing sparks)
+  recorded(data) { this.mocap = new Mocap(data); }
+  compare(show) { this.show = show; this.again(true); }
   play(id, keep) { this.id = id; this.S = SCENES[id]; if (!keep) this.spin = { az: 0, up: 0, zoom: 1 }; this.again(true); }
   cast(who) { this.who = who; this.again(true); }
   again(fresh) {
-    const S = this.S; if (!S) return; this.match?.dispose(); this.fx.clear();
+    const S = this.S; if (!S) return; this.match?.dispose(); this.ghost?.dispose(); this.ghost = null; this.fx.clear();
+    const both = this.show && this.show !== 'ours' && this.mocap?.has(this.id) ? this.show : null, still = { trails: [this.fx.trails[0], { pts: [], push() {}, mesh: {}, u: { uC: { value: new THREE.Color() }, uD: { value: new THREE.Color() } } }] }; this.g.fx = both ? new Proxy(still, { get: (t, k) => t[k] || (() => {}) }) : this.fx;
     this.match = new Match(this.g, { who: this.who, weapon: WEAPON[this.who] }, { who: this.who === 'ren' ? 'alden' : 'ren', weapon: 'long' }, { quiet: true, gap: S.gap, immortal: S.mortal ? 1 : 'both' });
-    const d = this.match.duel; if (S.mortal) d.f[0].armor.heart = 0; d.random = () => 0.999; if (S.cut) { const pick = d.chooseCut; d.chooseCut = (f, ...r) => f.id === 0 ? S.cut : pick.call(d, f, ...r); } this.clock = 0; this.left = [...S.run.map(([t, f]) => [t, f, 0]), ...(S.foe || []).map(([t, f]) => [t, f, 1])].sort((a, b) => a[0] - b[0]); if (fresh) this.cutTo = true;
+    const d = this.match.duel; if (S.mortal) d.f[0].armor.heart = 0; d.random = () => 0.999; if (S.cut) { const pick = d.chooseCut; d.chooseCut = (f, ...r) => f.id === 0 ? S.cut : pick.call(d, f, ...r); } this.clock = 0; this.long = S.dur; this.both = both;
+    if (both) {
+      const f = this.match.f[0], T = this.fx.trails[1], c = this.mocap.clips[this.id], a = S.az * Math.PI / 180, k = both === 'both' ? 2.3 : 0; this.ghost = new Actor(ASSETS[this.who], new Duel({ weapon: WEAPON[this.who], race: ROSTER[this.who].race }, {}, { gap: 3, seed: 1 }).f[0], this.stage.scene);
+      this.at0 = { x: f.x + Math.cos(a) * k, z: f.z - Math.sin(a) * k, yaw: f.yaw }; this.match.actors[1].model.group.visible = this.match.actors[1].sword.group.visible = false; if (both === 'mixamo') this.match.actors[0].model.group.visible = this.match.actors[0].sword.group.visible = false;
+      T.u.uC.value.set(ROSTER[this.who].trail[0]); T.u.uD.value.set(ROSTER[this.who].trail[1]); this.tip = null; if (!c.loop) this.long = Math.max(S.dur, (c.start || 0) + c.n / c.fps + 0.35);
+    }
+    this.left = [...S.run.map(([t, f]) => [t, f, 0]), ...(S.foe || []).map(([t, f]) => [t, f, 1])].sort((a, b) => a[0] - b[0]); if (fresh) this.cutTo = true;
   }
   frame(real) {
     const S = this.S, m = this.match; if (!m) return; this.stage.watch(real * 1000); const dt = Math.min(real, 0.05) * this.speed, slow = m.slowLeft > 0 ? m.slow : 1; this.real += real;
     if (m.hold <= 0) this.clock += dt * slow; while (this.left.length && this.left[0][0] <= this.clock) { const [, f, i] = this.left.shift(); f(m.f[i]); }
-    m.update(dt);
-    this.arena.update(real, this.real); this.fx.update(m.dt ?? dt); this.camera(real); m.grade(real, this.stage); this.stage.fx.uSpeed.value = this.stage.fx.uZoom.value = this.stage.fx.uImpact.value = 0; this.stage.fx.uSat.value = 1; this.stage.render(); if (this.clock > S.dur) this.again();
+    m.update(dt); if (this.ghost) this.replay(m.dt);
+    this.arena.update(real, this.real); this.fx.update(m.dt ?? dt); this.camera(real); m.grade(real, this.stage); this.stage.fx.uSpeed.value = this.stage.fx.uZoom.value = this.stage.fx.uImpact.value = 0; this.stage.fx.uSat.value = 1; this.stage.render(); if (this.clock > this.long) this.again();
   }
+  replay(dt) {
+    const c = this.mocap.clips[this.id], g = this.ghost, f = this.match.f[0], end = (c.n - 1) / c.fps; let t = Math.max(0, this.clock - (c.start || 0)); if (c.loop) t %= end; g.sword.group.visible = g.model.group.visible = true; for (const a of this.match.actors) if (a !== this.match.actors[0] || this.both === 'mixamo') a.sword.group.visible = a.model.group.visible = false;
+    g.replay(this.mocap, this.id, t, dt, c.loop ? { ...this.at0, x: this.at0.x + f.x - this.x0(f).x, z: this.at0.z + f.z - this.x0(f).z, stay: true } : this.at0);
+    if (dt > 0) { g.bladeEnds(p0, p1); const v = this.tip ? this.tip.distanceTo(p1) / dt : 0; (this.tip ||= new THREE.Vector3()).copy(p1); if (v > 7.5 && c.blade !== false) this.fx.trails[1].push(p0, p1); }
+  }
+  x0(f) { return this.home?.f === f ? this.home : (this.home = { f, x: f.x, z: f.z }); }
   camera(real) {
-    const S = this.S, [f, e] = this.match.f, c = this.stage.camera, x = S.solo ? f.x : (f.x + e.x) / 2, z = S.solo ? f.z : (f.z + e.z) / 2, k = this.cutTo ? 1 : 1 - Math.exp(-9 * real); this.at.x += (x - this.at.x) * k; this.at.z += (z - this.at.z) * k; this.cutTo = false;
-    const wide = Math.max(1, 1.15 / c.aspect), d = S.d * this.spin.zoom * wide, az = S.az * Math.PI / 180 + this.spin.az, up = 0.10 + this.spin.up; c.fov = 34; c.near = 0.08; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(this.at.x + Math.sin(az) * Math.cos(up) * d, 0.95 + Math.sin(up) * d, this.at.z + Math.cos(az) * Math.cos(up) * d); c.position.y = Math.max(0.12, c.position.y); c.lookAt(this.at.x, 0.92, this.at.z); c.updateMatrixWorld();
+    const S = this.S, [f, e] = this.match.f, c = this.stage.camera, g = this.ghost?.rig.pos[0], x = g ? (this.both === 'both' ? (f.x + g.x) / 2 : g.x) : S.solo ? f.x : (f.x + e.x) / 2, z = g ? (this.both === 'both' ? (f.z + g.z) / 2 : g.z) : S.solo ? f.z : (f.z + e.z) / 2, k = this.cutTo ? 1 : 1 - Math.exp(-9 * real); this.at.x += (x - this.at.x) * k; this.at.z += (z - this.at.z) * k; this.cutTo = false;
+    const wide = Math.max(1, (this.both === 'both' ? 1.5 : 1.15) / c.aspect), d = (this.both === 'both' ? Math.max(6.4, S.d) : S.d) * this.spin.zoom * wide, az = S.az * Math.PI / 180 + this.spin.az, up = 0.10 + this.spin.up; c.fov = 34; c.near = 0.08; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(this.at.x + Math.sin(az) * Math.cos(up) * d, 0.95 + Math.sin(up) * d, this.at.z + Math.cos(az) * Math.cos(up) * d); c.position.y = Math.max(0.12, c.position.y); c.lookAt(this.at.x, 0.92, this.at.z); c.updateMatrixWorld();
   }
 }
 window.MoveViewer = Viewer;

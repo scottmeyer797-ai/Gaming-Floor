@@ -8,9 +8,9 @@ const m4 = new THREE.Matrix4(), t1 = V(), t2 = V(), t3 = V(), t4 = V(), q1 = Q()
 export const euler = (out, r) => out.setFromEuler(e1.set(r[1], r[0], r[2]));        // [yaw, pitch, roll]
 // rotation that carries the frame (a,b) onto (a2,b2); b only has to be roughly right
 const frame = (() => { const x = V(), y = V(), z = V(); return (a, b, out) => { x.copy(a).normalize(); z.crossVectors(x, b).normalize(); y.crossVectors(z, x); return out.setFromRotationMatrix(m4.makeBasis(x, y, z)); }; })();
-function carry(a, b, a2, b2, out) { frame(a, b, q1).invert(); return frame(a2, b2, out).multiply(q1); }
+export function carry(a, b, a2, b2, out) { frame(a, b, q1).invert(); return frame(a2, b2, out).multiply(q1); }
 // where the elbow or knee goes; also returns the hinge axis
-function bend(root, goal, la, lb, pole, mid, end) {
+export function bend(root, goal, la, lb, pole, mid, end) {
   t1.subVectors(goal, root); let d = t1.length(); const m = (la + lb) * 0.9985; t1.divideScalar(d || 1);
   d = clamp(d, Math.abs(la - lb) + 0.01, m); end.copy(root).addScaledVector(t1, d);
   const c = (la * la + d * d - lb * lb) / (2 * la * d), s = Math.sqrt(Math.max(0, 1 - c * c));

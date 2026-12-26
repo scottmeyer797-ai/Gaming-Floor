@@ -2,3 +2,5 @@ node_modules/
 dist/*.map
 .shots/
 dist/moves/
+moves/mocap-src/
+moves/mocap.json
