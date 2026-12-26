@@ -86,7 +86,7 @@ class Tailor {
   }
   fringe(L, C, o = {}) {                       // locks over the forehead, [az, el, x, y, width]
     for (const [az, el, x, yy, w] of o.locks || [[-2, 60, 0.008, 0.106, 0.044], [18, 58, 0.040, 0.112, 0.046], [-20, 58, -0.036, 0.108, 0.046], [38, 54, 0.068, 0.100, 0.048], [-40, 54, -0.066, 0.102, 0.048], [8, 64, 0.022, 0.128, 0.034], [-12, 62, -0.018, 0.124, 0.034]]) L.put(C.bang, az, el, [x, yy, 0.126 - abs(x) * 0.34], w, { lift: o.lift ?? 0.034 });
-    for (const s of [1, -1]) { const e = o.side ?? 0.028; L.put(s > 0 ? C.sideL : C.sideR, s * 66, 36, [s * 0.098, e, 0.056], 0.046, { lift: 0.026, seg: 9, tip: 2.2 }); L.put(s > 0 ? C.sideL : C.sideR, s * 82, 30, [s * 0.104, e + 0.012, 0.022], 0.050, { lift: 0.028, seg: 9, tip: 2.2 }); }
+    for (const s of [1, -1]) { const e = o.side ?? 0.028; L.put(s > 0 ? C.sideL : C.sideR, s * (o.hood ? 56 : 66), 36, [s * (o.hood ? 0.084 : 0.098), e, o.hood ? 0.072 : 0.056], 0.046, { lift: 0.026, seg: 9, tip: 2.2 }); if (!o.hood) L.put(s > 0 ? C.sideL : C.sideR, s * 82, 30, [s * 0.104, e + 0.012, 0.022], 0.050, { lift: 0.028, seg: 9, tip: 2.2 }); }
   }
   pony(mat, root, path, locks, band, o = {}) {
     const { F, H } = this, P0 = H.h(...root), Pt = [P0, ...path], ids = F.chain('pony', 'head', Pt, { kind: 'tail' }), end = Pt[Pt.length - 1], bend = Pt[2], out = [];
@@ -252,8 +252,8 @@ function mage(name, v) {
   const angs = [12, 56, 100, 142, 172]; skirt(F, { y0: 1.005, y1: 0.300, r0: [0.158, 0.126], r1: [0.300, 0.270], angles: [...angs, ...angs.map(a => 360 - a).reverse()], arcs: [[10, 174], [186, 350]], mat: 'robe', trim: 'trim', flute: 0.016 });
   t.cape('cape', 'cape', 'robe', { y1: 0.22, trim: v ? 'lace' : 'trim', wind: 2.0 }); t.heart('steel', 'trim', 'gem', 0.023);
   t.hood('hood', 'lace', { peak: v ? [0, 0.300, -0.030] : [0, 0.318, 0.010], z: 0.098, lean: 0.34, sweep: 0.18, big: 1.04, lining: 'black' });
-  reseed(v ? 61 : 59); cap(F, H, 'hair', { lineY: 0.196 }); const L = lockSet(F, H, 'hair'), C = t.chains(); t.fringe(L, C, { side: v ? -0.040 : 0.004, lift: 0.024, locks: [[-4, 58, -0.004, 0.074, 0.040], [14, 56, 0.028, 0.092, 0.044], [-20, 56, -0.034, 0.082, 0.044], [32, 52, 0.056, 0.080, 0.046], [-38, 52, -0.062, 0.074, 0.046], [6, 60, 0.012, 0.106, 0.032]] });
-  if (v) for (const s of [1, -1]) { const ch = s > 0 ? C.sideL : C.sideR; L.put(ch, s * 56, 38, [s * 0.082, -0.105, 0.086], 0.042, { lift: 0.022, seg: 11, tip: 2.4 }); L.put(ch, s * 70, 30, [s * 0.096, -0.080, 0.066], 0.040, { lift: 0.022, seg: 10, tip: 2.4 }); } L.done();
+  reseed(v ? 61 : 59); cap(F, H, 'hair', { lineY: 0.196 }); const L = lockSet(F, H, 'hair'), C = t.chains(); t.fringe(L, C, { hood: 1, side: v ? -0.040 : 0.004, lift: 0.024, locks: [[-4, 58, -0.004, 0.074, 0.040], [14, 56, 0.028, 0.092, 0.044], [-20, 56, -0.034, 0.082, 0.044], [32, 52, 0.056, 0.080, 0.046], [-38, 52, -0.062, 0.074, 0.046], [6, 60, 0.012, 0.106, 0.032]] });
+  if (v) for (const s of [1, -1]) { const ch = s > 0 ? C.sideL : C.sideR; L.put(ch, s * 56, 38, [s * 0.082, -0.105, 0.086], 0.042, { lift: 0.022, seg: 11, tip: 2.4 }); L.put(ch, s * 48, 34, [s * 0.070, -0.080, 0.094], 0.040, { lift: 0.022, seg: 10, tip: 2.4 }); } L.done();
   return t.finish();
 }
 export const umbra = () => mage('umbra', 0), nocturne = () => mage('nocturne', 1);

@@ -136,8 +136,13 @@ export class App {
   frame(now, first) {
     const ms = first ? 16.7 : now - this.last; this.last = now; const real = clamp(ms / 1000, 0, 0.1); if (!document.hidden) this.stage.watch(ms); this.step(real);
   }
+  // what the lens keeps sharp: both fighters, always. Menus, endings and replays blur the background more than a fight does
+  focus(real) {
+    const S = this.stage, m = this.match, c = S.camera; let far = 3; if (m) for (const a of m.actors) { const e = a.model.bone.hips.matrixWorld.elements; far = Math.max(far, Math.hypot(e[12] - c.position.x, e[13] - c.position.y, e[14] - c.position.z)); }
+    const want = this.mode === 'fight' || this.mode === 'lesson' ? 0.45 : this.mode === 'title' ? 0.7 : 1, k = 1 - Math.exp(-5 * real); S.focusAt += (far - S.focusAt) * k; S.lens += (want - S.lens) * k;
+  }
   step(real) {
-    if (this.moving) return; this.dt = real; const m = this.match; this.input.anchor = this.hud.anchor; this.input.poll();
+    if (this.moving) return; this.dt = real; const m = this.match; this.focus(real); this.input.anchor = this.hud.anchor; this.input.poll();
     if (this.mode === 'replay') { const s = this.show; this.time += real; s.update(real); this.arena.update(s.playing ? real * s.speed : 0, this.time); s.shoot(real, this.eye); s.grade(this.stage, this.opts.calm); this.stage.render(); this.hud.over(s.dt, this.eye, this.shape === 'tall' ? 0.78 : this.hud.u); if (this.film && !this.film.ending) this.film.draw(); this.bar?.tick(); return; }
     if (!this.paused) {
       this.time += real; if (this.mode === 'fight' || this.mode === 'lesson') { if (!this.auto || this.mode === 'lesson') this.input.drive(m.f[0]); } if (this.mode === 'intro') this.intro(real); if (this.mode === 'fight' && !m.duel.over) this.fought += m.dt || 0; if (this.mode === 'lesson') this.lesson.update(m.dt || 0);

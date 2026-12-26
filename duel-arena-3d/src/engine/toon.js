@@ -69,9 +69,9 @@ ${FOG_GLSL}
 ${LAMP_GLSL}
 #ifdef ENV
 uniform vec4 uDeep; uniform float uDeepR;
+#endif
 float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-#endif
 void main(){
   ivec2 m = ivec2(int(vMat + .5), 0);
   vec4 A = texelFetch(uPal, m, 0), B = texelFetch(uPal, m + ivec2(0,1), 0), C = texelFetch(uPal, m + ivec2(0,2), 0);
@@ -100,6 +100,16 @@ void main(){
       base = mix(base, f.rgb, f.a * front); shade = mix(shade, f.rgb * vec3(.80,.74,.88), f.a * front); ink = f.a * front;
     }
   }
+#ifndef ENV
+  bool cloth = !hair && !metal && !skin;
+  if (cloth || metal) {                                      // painted by hand: soft brush patches along the folds, a fine weave up close, colour that cools towards the ground
+    float near = smoothstep(.0045, .0012, length(fwidth(vBind)));
+    float n = noise3(vec3(vBind.x * 9., vBind.y * 3.6, vBind.z * 9.) + vMat * 7.), s = noise3(vec3(vBind.x * 34., vBind.y * 7., vBind.z * 34.) + vMat * 3.);
+    float tone = 1. + .070 * (smoothstep(.56, .60, n) - smoothstep(.42, .38, n)) + .040 * near * (smoothstep(.62, .66, s) - smoothstep(.34, .30, s));
+    if (cloth) tone *= 1. + .030 * near * sin(vBind.y * 1500.) * sin((vBind.x + vBind.z) * 1500.) * smoothstep(.0011, .0004, length(fwidth(vBind)));
+    base *= tone; shade *= mix(1., tone, .8); float low = smoothstep(1.05, .05, vBind.y); base *= mix(vec3(1.03, 1.02, 1.0), vec3(.80, .80, .90), low); shade *= mix(vec3(1.0), vec3(.80, .82, .96), low);
+  }
+#endif
   float crest = 0.;
   if (abs(vMat - uCrestMat) < .5 && vBind.z < uCrestBox.w) { // one brushed sign on the back
     vec2 q = vec2(uCrestBox.x - vBind.x, vBind.y - uCrestBox.y) / uCrestBox.z + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { crest = smoothstep(.42, .58, texture2D(uCrest, q).a); base = mix(base, uCrestCol.rgb, crest); shade = mix(shade, uCrestCol.rgb * vec3(.66, .58, .76), crest); }
@@ -110,8 +120,18 @@ void main(){
   float t = ndl * .5 + .5 - (1. - open) * .34;
   float lit = smoothstep(.50 - edge, .50 + edge, t) * smoothstep(.35, .65, sun);
   vec3 lo = shade * uFill, hi = base * uKey;
+#ifndef ENV
+  lo = lo * (skin ? 1.20 : 1.06) + uFill * vec3(.040, .046, .066);      // black cloth and shaded faces must still read at night
+#endif
   float deep = smoothstep(.10, .16, t + .10 * open);
   vec3 col = mix(mix(lo * vec3(.80,.78,.88), lo, deep), hi, lit);
+#ifndef ENV
+  float open_ = smoothstep(.35, .65, sun);
+  if (!metal) {                                              // a third tone where light turns away, and the warm line anime paints between light and shadow
+    col = mix(col, mix(lo, hi, .80), lit * (1. - smoothstep(.60, .60 + edge, t)) * (hair ? .5 : .75));
+    float rim_ = smoothstep(.50 - edge * 3.2, .50 - edge * .4, t) * (1. - lit) * open_; col = mix(col, skin ? shade * vec3(1.16, .74, .70) : base * base * 1.08, rim_ * (skin ? .62 : .42) * (1. - ink));
+  }
+#endif
   vec3 H = normalize(uSun + V);
   if (metal) {                                               // anime metal: hard bands that slide with the view
     vec3 R = reflect(-V, N); float b = R.y * .5 + .5 + R.x * .08;
