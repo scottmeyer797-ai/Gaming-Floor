@@ -69,11 +69,11 @@ const SKINS = [['skin-2', 'skin2', 'Skin 2', ''], ['skin-3', 'skin3', 'Skin 3', 
 main.append(el('div', { className: 'grid' }, ...SKINS.map(([id, file, title, sub]) => item(id, `art/${file}.jpg`, title, sub))));
 section('arena', 'Arena', 'First mood pictures for the duel arena. The floors still need work.');
 main.append(el('div', { className: 'grid wide' }, item('arena2-103', 'art/round3/arena2_103.jpg', 'Arena, stands', 'My pick for mood'), item('arena2-102', 'art/round3/arena2_102.jpg', 'Arena, floor view', 'The stacked rings are wrong for a duel floor')));
-section('weapons', 'Weapons', 'Swords, spears and staffs. Bows came out badly and will be redone.');
+section('weapons', 'Weapons', 'Swords, spears, staffs and redrawn bows.');
 main.append(el('div', { className: 'grid wide' }, item('weapons-101', 'art/round3/weapons_101.jpg', 'Sword set A', ''), item('weapons-102', 'art/round3/weapons_102.jpg', 'Sword set B', '')));
-main.append(el('div', { className: 'grid' }, ...[['spear_102', 'Spear A'], ['spear_101', 'Spear B'], ['staff_101', 'Staff A'], ['staff_102', 'Staff B']].map(([f, t]) => item(f.replace('_', '-'), `art/round3/${f}.jpg`, t, ''))));
+main.append(el('div', { className: 'grid' }, ...[['spear_102', 'Spear A'], ['spear_101', 'Spear B'], ['staff_101', 'Staff A'], ['staff_102', 'Staff B'], ['bow2_101', 'Bow A'], ['bow2_104', 'Bow B'], ['bow2_103', 'Bow C']].map(([f, t]) => item(f.replace('_', '-'), `art/round3/${f}.jpg`, t, ''))));
 section('next', 'Not made yet', 'The 3D renders and movement clips were taken off because they looked too basic. They will be remade once the method is chosen.');
-main.append(el('ul', {}, ...['3D or 2D characters, with smoother movement', 'Bows and armour sheets', 'A better arena floor and world regions (snow, forest, demon west)', 'Goblins, giants and dragons (new models needed)', 'Magic spells and effects', 'Sound reference for swings, blocks and hits'].map(t => el('li', { textContent: t }))));
+main.append(el('ul', {}, ...['3D or 2D characters, with smoother movement', 'Armour sheets', 'A better arena floor and world regions (snow, forest, demon west)', 'Goblins, giants and dragons (new models needed)', 'Magic spells and effects', 'Sound reference for swings, blocks and hits'].map(t => el('li', { textContent: t }))));
 
 const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: 0.3 });
 document.querySelectorAll('video').forEach(v => seen.observe(v));
