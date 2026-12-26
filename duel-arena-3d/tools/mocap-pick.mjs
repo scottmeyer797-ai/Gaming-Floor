@@ -18,7 +18,8 @@ const S = 'sword-and-shield-', PICK = {
   kick: { parts: [[S + 'kick', 0.1]], hit: 0.58, at: 0.72, near: 1.05, rate: 1.1, blade: false, note: 'Sword And Shield Kick' }, hurt: { parts: [[S + 'impact-3'], [S + 'impact-2']], hit: 0.08, at: 0.65, blade: false, note: 'Sword And Shield Impact 3 and 2' },
   fall: { parts: [[S + 'death']], hit: 0.08, at: 0.9, rate: 1.1, blade: false, note: 'Sword And Shield Death' },
 };
-const [dir, out = path.join(import.meta.dirname, '../moves/mocap.json')] = process.argv.slice(2), res = { bones: null, clips: {} }, a = new THREE.Quaternion(), b = new THREE.Quaternion(), FADE = 9;
+export function join(PICK, dir, out) {
+const res = { bones: null, clips: {} }, a = new THREE.Quaternion(), b = new THREE.Quaternion(), FADE = 9;
 for (const id in PICK) {
   const { parts, hit: land = 0, at = 0, rate = 1, ...o } = PICK[id], hit = Math.max(0, land - (parts[0][1] || 0)) / rate, C = { n: 0, fps: 60 * rate, rot: [], pos: [], ank: [] }; let shift = [0, 0];
   for (const [name, t0 = 0, t1 = 99] of parts) {
@@ -33,3 +34,5 @@ for (const id in PICK) {
   res.clips[id] = { ...C, ...o, hit: +hit.toFixed(3), start: +Math.max(0, at - hit).toFixed(3), lead: +Math.max(0, hit - at).toFixed(3) };
 }
 fs.writeFileSync(out, JSON.stringify(res)); console.log(Object.keys(res.clips).length, 'moves', (fs.statSync(out).size / 1024 | 0) + ' KB');
+}
+if (process.argv[1] === import.meta.filename) join(PICK, process.argv[2], process.argv[3] || path.join(import.meta.dirname, '../moves/mocap.json'));
