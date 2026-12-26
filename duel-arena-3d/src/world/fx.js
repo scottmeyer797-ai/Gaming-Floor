@@ -66,7 +66,7 @@ class Pool {                                                 // one draw call fo
   update(dt, land) {
     let n = 0; const { aPos: P, aVel: S, aLook: L, aCol: C } = this.a;
     for (const p of this.list) {
-      if (p.once && p.once++ > 1) continue; p.age += dt; if (p.age >= p.life) continue; const x = p.x, v = p.v;
+      if (p.once) { if (p.once > 1 && (p.lived = (p.lived || 0) + dt) >= 0.012) continue; p.once = 2; } p.age += dt; if (p.age >= p.life) continue; const x = p.x, v = p.v;
       if (p.g) v.y -= p.g * dt; if (p.drag) v.multiplyScalar(Math.exp(-p.drag * dt)); x.addScaledVector(v, dt); p.rot += (p.spin || 0) * dt; p.size += (p.grow || 0) * dt;
       if (p.g && x.y < 0.02) { if (p.kind === KIND.drop) { land(p); continue; } x.y = 0.02; v.y *= -0.35; v.x *= 0.6; v.z *= 0.6; if (p.kind === KIND.shard && Math.abs(v.y) < 0.4) { p.spin = 0; p.g = 0; v.set(0, 0, 0); } }
       const i = n * 4; P.array[i] = x.x; P.array[i + 1] = x.y; P.array[i + 2] = x.z; P.array[i + 3] = p.size; S.array[i] = v.x; S.array[i + 1] = v.y; S.array[i + 2] = v.z; S.array[i + 3] = p.stretch || 0; L.array[i] = p.kind; L.array[i + 1] = Math.max(0, p.age / p.life); L.array[i + 2] = p.rot; L.array[i + 3] = p.seed; C.array[i] = p.c[0]; C.array[i + 1] = p.c[1]; C.array[i + 2] = p.c[2]; this.list[n++] = p;
@@ -95,7 +95,8 @@ export class Trail {                                                // ribbon be
   }
 }
 export class Effects {
-  constructor(scene, arena) { this.arena = arena; this.glow = new Pool(scene, 700, true); this.soft = new Pool(scene, 320, false); this.trails = [new Trail(scene), new Trail(scene)]; this.blood = '#b3121f'; this.gore = true; this.pools = []; }
+  constructor(scene, arena) { this.arena = arena; this.glow = new Pool(scene, 700, true); this.soft = new Pool(scene, 320, false); this.trails = [0, 1, 2, 3].map(() => new Trail(scene));   // 0, 1: the fighters' main weapons, 2, 3: their left hands
+    this.blood = '#b3121f'; this.gore = true; this.pools = []; }
   put(kind, x, o = {}) { return (GLOW.has(kind) ? this.glow : this.soft).add({ kind, x: x.clone(), v: o.v || V(), size: o.size ?? 0.1, life: o.life ?? 0.4, age: -(o.wait || 0), rot: o.rot ?? rnd(6.28), spin: o.spin, grow: o.grow, g: o.g, drag: o.drag, stretch: o.stretch, seed: rnd(), c: hue(o.c || '#ffffff') }); }
   sparks(x, dir, n = 18, o = {}) { for (let i = 0; i < n; i++) { const v = V(rnd(-1, 1), rnd(-0.6, 1.2), rnd(-1, 1)).multiplyScalar(o.spread ?? 3.4).addScaledVector(dir, rnd(1, 6) * (o.push ?? 1)); this.put(KIND.spark, x, { v, size: rnd(0.012, 0.026), stretch: 0.045, life: rnd(0.14, 0.46), g: 13, drag: 1.4, c: o.c || (i % 3 ? '#ffc04a' : '#fff2c0') }); } }
   star(x, size, c = '#ffd257', life = 0.17) { this.put(KIND.star, x, { size, life, c }); }

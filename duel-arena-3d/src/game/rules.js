@@ -38,7 +38,36 @@ export const WEAPONS = {
     windup: 0.46, recover: 0.48, cost: 16, cut: 29, bleed: 1.5, armor: 2, reach: 2.6, blade: 1.42,
     guardMove: 0.14, push: 22, wear: 11, hurt: 0.52, twoHands: true,
   },
+  // The four below came with the weapon moves (Scott, 2026-12-25). All their numbers are first guesses of mine.
+  // far: what a strike does from more than `from` metres away. big: the slow, strong shot on the disarm button.
+  // wide: heart and ribs are guarded together. soak: how much of a blocked blow the arms feel.
+  shield: {
+    name: 'Sword and shield', blurb: 'Safest. The shield covers heart and ribs.',
+    windup: 0.36, recover: 0.36, cost: 12, cut: 12.5, bleed: 0.9, armor: 1, reach: 2.05, blade: 0.8,
+    guardMove: 0.09, push: 12, wear: 6, hurt: 0.40, twoHands: false, wide: true, soak: 0.55,
+  },
+  knife: {
+    name: 'Two knives', blurb: 'Very fast up close. Throws one from afar.',
+    windup: 0.24, recover: 0.26, cost: 7, cut: 7, bleed: 0.75, armor: 1, reach: 1.7, blade: 0.35,
+    guardMove: 0.05, push: 6, wear: 4, hurt: 0.28, twoHands: false, soak: 1.25,
+    far: { from: 4.4, range: 9, windup: 0.40, recover: 0.42, cost: 13, cut: 6, bleed: 0.5, hurt: 0.22, speed: 21, push: 5, kind: 'knife', move: true },
+  },
+  bow: {
+    name: 'Bow', blurb: 'Fights from afar. Weak when cornered.',
+    windup: 0.34, recover: 0.42, cost: 10, cut: 5, bleed: 0.2, armor: 1, reach: 1.9, blade: 0.6,
+    guardMove: 0.10, push: 9, wear: 9, hurt: 0.42, twoHands: true, soak: 1.45,
+    far: { from: 2.5, range: 19, keep: 5.6, windup: 0.56, recover: 0.34, cost: 11, cut: 10.5, bleed: 0.7, hurt: 0.30, speed: 27, push: 9, kind: 'arrow', move: true,
+           big: { windup: 1.05, cost: 22, cut: 22, bleed: 1.2, hurt: 0.62, push: 22, armor: 2 } },
+  },
+  staff: {
+    name: 'Staff', blurb: 'Magic from afar. Slow spells hit hard.',
+    windup: 0.40, recover: 0.44, cost: 11, cut: 6, bleed: 0.1, armor: 1, reach: 2.25, blade: 1.0,
+    guardMove: 0.10, push: 13, wear: 3, hurt: 0.46, twoHands: true, wide: true, soak: 1.2,
+    far: { from: 2.9, range: 19, keep: 5.2, windup: 0.62, recover: 0.40, cost: 15, cut: 14, bleed: 0.55, hurt: 0.42, speed: 14, push: 13, kind: 'bolt',
+           big: { windup: 1.25, cost: 30, cut: 29, bleed: 1.0, hurt: 0.70, push: 26, armor: 2 } },
+  },
 };
+export const BODY = ['heart', 'left', 'right'];   // what one shield covers
 
 // Decided: human balanced, elf very fast, dwarf smaller target, orc strongest.
 // Suggested: elf bleeds out faster, dwarf short reach and slower, orc biggest target and low stamina.
@@ -106,6 +135,6 @@ export const BUFFER = 0.22;            // seconds an early key press is remember
 // dash: metres covered in the last `burst` seconds before the blow. past: how far a flat cut carries on behind the opponent.
 export const FLAIR = {
   wind: 1.38, chain: 0.62, last: 1.35, recover: 1.6, burst: 0.10, past: 1.7, sprint: 1.25,
-  dash: { diag: 2.3, flat: 3.0, rise: 2.6, over: 1.4, sweep: 2.4, thrust: 3.4, spin: 2.6, leap: 4.2 },
+  dash: { near: 1.6, slash: 2.2, cross: 1.9, lunge: 3.4, plunge: 4.0, back: 2.2, bash: 2.8, diag: 2.3, flat: 3.0, rise: 2.6, over: 1.4, sweep: 2.4, thrust: 3.4, spin: 2.6, leap: 4.2 },
   dodge: { side: [1.25, 1.25], back: [1.55, 1.75], slide: [1.30, 1.25], roll: [1.25, 1.15] },   // distance, time
 };

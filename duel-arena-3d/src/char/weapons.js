@@ -71,6 +71,7 @@ export const LOOKS = {
   alden:   { steel: ['#d6dbe0', '#7f889c'], dark: ['#a9b0ba', '#5c6580'], edge: ['#f2f5f8', '#99a3b8'], gold: ['#b9a27a', '#6f5a4a'], grip: ['#6b4a30', '#38222a'], gem: ['#4f7d5b', '#24453f'] },
   herald:  { steel: ['#4a3a55', '#241a33'], dark: ['#2d2238', '#150e20'], edge: ['#ff5a4f', '#c0202f'], gold: ['#7d2a38', '#3c1024'], grip: ['#1f1826', '#0f0a16'], gem: ['#ff4a3a', '#ff2a2a'] },
 };
+SHAPES.arm = SHAPES.long;                                   // the one-handed sword that goes with the shield
 const cache = {}, shades = {};
 function shade(L, curve) { const y0 = 0.05, G = new THREE.CylinderGeometry(0.021, 0.027, L - y0, 6, 5).translate(0, (L + y0) / 2, 0), p = G.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + curve * ((p.getY(i) - y0) / (L - y0)) ** 2); return G; }
 export class Sword {
