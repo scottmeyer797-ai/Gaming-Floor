@@ -1,6 +1,6 @@
 // Everything that flies, flashes or trails: sparks, ink splashes, blood, dust, shards, shockwaves and the ribbon behind a swinging blade.
 import * as THREE from 'three';
-import { world, FOG_GLSL } from '../engine/toon.js';
+import { world, FOG_GLSL } from '../engine/toon.js'; import { ELEMENT, RIBBON, shed, smoulder, burst } from './elements.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), hue = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 export const KIND = { spark: 0, star: 1, flare: 2, mote: 3, ring: 4, puff: 5, drop: 6, splash: 7, shard: 8, slash: 9 };
 const GLOW = new Set([0, 1, 2, 3, 4, 9]);
@@ -66,26 +66,28 @@ class Pool {                                                 // one draw call fo
     this.list.length = n; this.g.instanceCount = n; this.mesh.visible = n > 0; if (n) for (const k in this.a) { this.a[k].clearUpdateRanges(); this.a[k].addUpdateRange(0, n * 4); this.a[k].needsUpdate = true; }
   }
 }
-const SUB = 5, KEEP = 16;
+const SUB = 5, KEEP = 36;
 class Trail {                                                // ribbon between the last positions of the blade, smoothed into a clean arc
   constructor(scene) {
-    this.pts = []; const n = KEEP * SUB + 1; const G = this.g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.uv = new THREE.BufferAttribute(new Float32Array(n * 4), 2); this.pos.setUsage(THREE.DynamicDrawUsage); this.uv.setUsage(THREE.DynamicDrawUsage); G.setAttribute('position', this.pos); G.setAttribute('uv', this.uv); const I = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); G.setIndex(I);
-    this.u = { uC: { value: new THREE.Color('#9fd8ff') }, uD: { value: new THREE.Color('#3f7dff') }, uTime: world.uTime };
-    this.mesh = new THREE.Mesh(G, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.NoBlending, uniforms: this.u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec2 vUv; uniform vec3 uC, uD; uniform float uTime; ${NOISE} void main(){ float a = vUv.x, v = vUv.y; float st = n(vec2(v * 11., a * 2.2 + 3.)) * .75 + n(vec2(v * 29., a * 3.)) * .25; float cut = smoothstep(.10, 1., a) * 1.05; if (st < cut * (1.25 - v * .45)) discard; if (v < .26 + a * .46) discard; vec3 c = mix(uC, uD, smoothstep(.18, .62, a + (1. - v) * .55)); if (v > .93 - a * .10 || a < .045) c = vec3(1.); gl_FragColor = vec4(c, .13 * (1. - a) + .05); }` }));
+    this.pts = []; const n = KEEP * SUB + 1; const G = this.g = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.uv = new THREE.BufferAttribute(new Float32Array(n * 6), 3); this.pos.setUsage(THREE.DynamicDrawUsage); this.uv.setUsage(THREE.DynamicDrawUsage); G.setAttribute('position', this.pos); G.setAttribute('arc', this.uv); const I = []; for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); G.setIndex(I);
+    this.u = { uC: { value: new THREE.Color('#9fd8ff') }, uD: { value: new THREE.Color('#3f7dff') }, uE: { value: new THREE.Color() }, uKind: { value: 0 }, uTime: world.uTime }; this.life = 0.17; this.reach = 1; this.run = 0;
+    this.mesh = new THREE.Mesh(G, new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.NoBlending, uniforms: this.u, vertexShader: 'attribute vec3 arc; varying vec3 vA; void main(){ vA = arc; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 vA; uniform vec3 uC, uD, uE; uniform int uKind; uniform float uTime; ${NOISE} ${RIBBON} void main(){ float a = vA.x, v = vA.y; if (uKind > 0) { gl_FragColor = ribbon(uKind, a, v, vA.z, uTime, uC, uD, uE); return; } float st = n(vec2(v * 11., a * 2.2 + 3.)) * .75 + n(vec2(v * 29., a * 3.)) * .25; float cut = smoothstep(.10, 1., a) * 1.05; if (st < cut * (1.25 - v * .45)) discard; if (v < .26 + a * .46) discard; vec3 c = mix(uC, uD, smoothstep(.18, .62, a + (1. - v) * .55)); if (v > .93 - a * .10 || a < .045) c = vec3(1.); gl_FragColor = vec4(c, .13 * (1. - a) + .05); }` }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.visible = false; scene.add(this.mesh);
   }
-  push(a, b) { this.pts.unshift({ a: a.clone(), b: b.clone(), t: 0 }); if (this.pts.length > KEEP) this.pts.pop(); }
-  update(dt, life = 0.17) {
+  // plain steel in the fighter's two colours, or an element
+  dress(id, c) { const E = ELEMENT[id]; this.u.uKind.value = E?.n || 0; this.life = E?.life || 0.17; this.reach = E?.reach || 1; this.u.uC.value.set(E ? E.c[0] : c[0]); this.u.uD.value.set(E ? E.c[1] : c[1]); if (E) this.u.uE.value.set(E.c[2]); }
+  push(a, b) { const last = this.pts[0]; this.run += last ? last.b.distanceTo(b) : 0; this.pts.unshift({ a: a.clone(), b: b.clone(), t: 0, s: this.run }); if (this.pts.length > KEEP) this.pts.pop(); }
+  update(dt, life = this.life) {
     for (const p of this.pts) p.t += dt; while (this.pts.length && this.pts.at(-1).t > life) this.pts.pop(); const P = this.pts, m = P.length; if (m < 2) { this.mesh.visible = false; if (!m) return; return; }
     const cr = (p0, p1, p2, p3, t, k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t); let n = 0;
-    for (let i = 0; i < m - 1; i++) for (let s = 0; s < SUB + (i === m - 2 ? 1 : 0); s++) { const t = s / SUB, q = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(m - 1, i + 2)]], age = Math.min(1, (P[i].t + (P[i + 1].t - P[i].t) * t) / life); let j = 0; for (const e of ['a', 'b']) { for (const k of ['x', 'y', 'z']) this.pos.array[n * 6 + j++] = cr(q[0][e], q[1][e], q[2][e], q[3][e], t, k); } { const A = this.pos.array, o = n * 6, L = P[i].a.distanceTo(P[i].b), dx = A[o + 3] - A[o], dy = A[o + 4] - A[o + 1], dz = A[o + 5] - A[o + 2], k = L / (Math.hypot(dx, dy, dz) || 1); A[o + 3] = A[o] + dx * k; A[o + 4] = A[o + 1] + dy * k; A[o + 5] = A[o + 2] + dz * k; }   // the blade keeps its length between two pictures, so a fast cut leaves a round arc instead of a flat-sided one
-      this.uv.array.set([age, 0, age, 1], n * 4); n++; }
+    for (let i = 0; i < m - 1; i++) for (let s = 0; s < SUB + (i === m - 2 ? 1 : 0); s++) { const t = s / SUB, q = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(m - 1, i + 2)]], age = Math.min(1, (P[i].t + (P[i + 1].t - P[i].t) * t) / life); let j = 0; for (const e of ['a', 'b']) { for (const k of ['x', 'y', 'z']) this.pos.array[n * 6 + j++] = cr(q[0][e], q[1][e], q[2][e], q[3][e], t, k); } { const A = this.pos.array, o = n * 6, L = P[i].a.distanceTo(P[i].b), dx = A[o + 3] - A[o], dy = A[o + 4] - A[o + 1], dz = A[o + 5] - A[o + 2], k = L * this.reach / (Math.hypot(dx, dy, dz) || 1); A[o + 3] = A[o] + dx * k; A[o + 4] = A[o + 1] + dy * k; A[o + 5] = A[o + 2] + dz * k; }   // the blade keeps its length between two pictures, so a fast cut leaves a round arc instead of a flat-sided one
+      const far = P[i].s + (P[i + 1].s - P[i].s) * t; this.uv.array.set([age, 0, far, age, this.reach, far], n * 6); n++; }
     this.g.setDrawRange(0, (n - 1) * 6); this.pos.needsUpdate = this.uv.needsUpdate = true; this.mesh.visible = true;
   }
 }
 export class Effects {
-  constructor(scene, arena) { this.arena = arena; this.glow = new Pool(scene, 420, true); this.soft = new Pool(scene, 260, false); this.trails = [new Trail(scene), new Trail(scene)]; this.blood = '#b3121f'; this.gore = true; this.pools = []; }
+  constructor(scene, arena) { this.arena = arena; this.glow = new Pool(scene, 700, true); this.soft = new Pool(scene, 320, false); this.trails = [new Trail(scene), new Trail(scene)]; this.blood = '#b3121f'; this.gore = true; this.pools = []; }
   put(kind, x, o = {}) { return (GLOW.has(kind) ? this.glow : this.soft).add({ kind, x: x.clone(), v: o.v || V(), size: o.size ?? 0.1, life: o.life ?? 0.4, age: -(o.wait || 0), rot: o.rot ?? rnd(6.28), spin: o.spin, grow: o.grow, g: o.g, drag: o.drag, stretch: o.stretch, seed: rnd(), c: hue(o.c || '#ffffff') }); }
   sparks(x, dir, n = 18, o = {}) { for (let i = 0; i < n; i++) { const v = V(rnd(-1, 1), rnd(-0.6, 1.2), rnd(-1, 1)).multiplyScalar(o.spread ?? 3.4).addScaledVector(dir, rnd(1, 6) * (o.push ?? 1)); this.put(KIND.spark, x, { v, size: rnd(0.012, 0.026), stretch: 0.045, life: rnd(0.14, 0.46), g: 13, drag: 1.4, c: o.c || (i % 3 ? '#ffc04a' : '#fff2c0') }); } }
   star(x, size, c = '#ffd257', life = 0.17) { this.put(KIND.star, x, { size, life, c }); }
@@ -98,6 +100,9 @@ export class Effects {
     this.put(KIND.splash, x, { size: 0.62 * k, life: 0.30, c: this.blood, v: dir.clone().multiplyScalar(0.8) });
     for (let i = 0; i < 13 * k; i++) this.put(KIND.drop, x, { v: V(rnd(-1, 1), rnd(0, 2.4), rnd(-1, 1)).multiplyScalar(0.9).addScaledVector(dir, rnd(0.8, 3.8) * Math.sqrt(k)), size: rnd(0.018, 0.05), stretch: 0.02, life: 2, g: 11, c: this.blood });
   }
+  shed(id, a, b, w) { if (ELEMENT[id]) shed(this, KIND, id, a, b, w); }
+  smoulder(id, a, b, dt) { if (ELEMENT[id]) smoulder(this, KIND, id, a, b, dt); }
+  burst(id, x, dir) { if (ELEMENT[id]) burst(this, KIND, id, x, dir); }
   drip(x) { if (this.gore) this.put(KIND.drop, x, { v: V(rnd(-0.2, 0.2), 0, rnd(-0.2, 0.2)), size: rnd(0.016, 0.03), stretch: 0.02, life: 2, g: 10, c: this.blood }); }
   pool(x, z, r = 0.55, grow = 5) { if (this.gore) this.pools.push({ x, z, r, t: 0, grow, next: 0 }); }
   shards(x, dir, n = 12, c = '#c9d2e4') { for (let i = 0; i < n; i++) this.put(KIND.shard, x, { v: V(rnd(-2, 2), rnd(0.5, 3.6), rnd(-2, 2)).addScaledVector(dir, rnd(0.5, 3)), size: rnd(0.03, 0.09), life: rnd(0.8, 1.9), g: 10, spin: rnd(-14, 14), c: i % 3 ? c : '#f0c668' }); }

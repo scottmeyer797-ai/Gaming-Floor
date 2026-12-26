@@ -5,16 +5,18 @@ import { Stage } from '../src/engine/stage.js'; import { Arena } from '../src/wo
 // run: [seconds, what the player does]. gap: half the starting distance. az, d, y: where the camera starts. solo: keep the camera on the fighter.
 const go = (o, t = 0) => [t, f => Object.assign(f.input, o)], tap = (name, t = 0.45, aim) => [t, f => { if (aim) f.input.aim = aim; f.press(name); }];
 const cut = (c, aim, o = {}) => ({ run: [tap('strike', 0.45, aim)], cut: c, gap: 1.0, dur: 1.75, az: 62, d: 4.3, ...o }), stop = { mx: 0, mz: 0, sprint: false };
+const COMBO = { run: [tap('strike', 0.45, 'left'), tap('strike', 0.92, 'right'), tap('strike', 1.40, 'left')], gap: 1.0, dur: 3.1, az: 62, d: 4.6 };
 const SCENES = {
   diag: cut('diag', 'left'), flat: cut('flat', 'right', { az: 48 }), rise: cut('rise', 'left'), over: cut('over', 'head', { az: 75 }), sweep: cut('sweep', 'lthigh'), thrust: cut('thrust', 'heart', { az: 75, dur: 1.9 }), spin: cut('spin', 'left', { dur: 1.8 }),
   leap: { run: [go({ mz: 1, sprint: true }, 0.25), tap('strike', 0.95, 'head'), go(stop, 1.0)], gap: 3.3, dur: 2.5, az: 80, d: 5.6 },
-  combo: { run: [tap('strike', 0.45, 'left'), tap('strike', 0.92, 'right'), tap('strike', 1.40, 'left')], gap: 1.0, dur: 3.1, az: 62, d: 4.6 },
+  combo: COMBO,
   idle: { run: [], gap: 1.5, dur: 6, az: 40, d: 3.9, solo: 1 }, walk: { run: [go({ mz: 1 }, 0.4), go(stop, 1.7), go({ mz: -1 }, 2.2), go(stop, 3.6)], gap: 3.4, dur: 4.3, az: 78, d: 4.8, solo: 1 }, circle: { run: [go({ mx: 1 }, 0.3), go({ mx: -1 }, 2.0), go(stop, 3.7)], gap: 1.6, dur: 4.3, az: 30, d: 5.6 },
   sprint: { run: [go({ mz: 1, sprint: true }, 0.4), go(stop, 2.0)], gap: 7.6, dur: 2.9, az: 82, d: 5.0, solo: 1 },
   side: { run: [go({ mx: 1 }, 0.4), tap('dodge', 0.4), go(stop, 0.45), go({ mx: -1 }, 1.4), tap('dodge', 1.4), go(stop, 1.45)], gap: 1.6, dur: 2.4, az: 22, d: 5.6 }, back: { run: [go({ mz: -1 }, 0.4), tap('dodge', 0.4), go(stop, 0.45)], gap: 1.2, dur: 1.7, az: 78, d: 5.0, solo: 1 },
   slide: { run: [go({ mz: 1 }, 0.4), tap('dodge', 0.4), go(stop, 0.45)], gap: 1.5, dur: 2.0, az: 82, d: 5.0, solo: 1 }, roll: { run: [go({ mz: 1, sprint: true }, 0.4), tap('dodge', 0.4), go(stop, 0.45)], gap: 3.0, dur: 1.9, az: 82, d: 4.8, solo: 1 },
   guard: { run: [go({ guard: true, aim: 'heart' }, 0.4), go({ aim: 'head' }, 0.95), go({ aim: 'left' }, 1.5), go({ aim: 'right' }, 2.05), go({ aim: 'lthigh' }, 2.6), go({ guard: false }, 3.3)], gap: 1.5, dur: 4.0, az: 34, d: 4.1, solo: 1 },
   kick: { run: [tap('kick', 0.45)], gap: 0.72, dur: 1.7, az: 78, d: 4.4 }, disarm: { run: [tap('disarm', 0.45)], gap: 1.0, dur: 1.9, az: 62, d: 4.3 },
+  ...Object.fromEntries(['steel', 'light', 'fire', 'water', 'wind', 'earth', 'lightning', 'dark'].map(e => ['trail-' + e, { ...COMBO, element: e }])),
   hurt: { foe: [tap('strike', 0.3, 'left'), tap('strike', 1.5, 'head')], run: [], gap: 1.0, dur: 3.0, az: 62, d: 4.3 },
   fall: { foe: [tap('strike', 0.3, 'heart')], run: [], gap: 1.0, dur: 4.2, az: 70, d: 5.2, mortal: 1 },
 };
@@ -35,13 +37,13 @@ export class Viewer {
   cast(who) { this.who = who; this.again(true); }
   again(fresh) {
     const S = this.S; if (!S) return; this.match?.dispose(); this.ghost?.dispose(); this.ghost = null; this.fx.clear();
-    const both = this.show && this.show !== 'ours' && this.mocap?.has(this.id) ? this.show : null, still = { trails: [this.fx.trails[0], { pts: [], push() {}, mesh: {}, u: { uC: { value: new THREE.Color() }, uD: { value: new THREE.Color() } } }] }; this.g.fx = both ? new Proxy(still, { get: (t, k) => t[k] || (() => {}) }) : this.fx;
-    this.match = new Match(this.g, { who: this.who, weapon: WEAPON[this.who] }, { who: this.who === 'ren' ? 'alden' : 'ren', weapon: 'long' }, { quiet: true, gap: S.gap, immortal: S.mortal ? 1 : 'both' });
+    const both = this.show && this.show !== 'ours' && this.mocap?.has(this.id) ? this.show : null, still = { trails: [this.fx.trails[0], { pts: [], push() {}, dress() {}, mesh: {} }] }; this.g.fx = both ? new Proxy(still, { get: (t, k) => t[k] || (() => {}) }) : this.fx;
+    this.match = new Match(this.g, { who: this.who, weapon: WEAPON[this.who], element: S.element }, { who: this.who === 'ren' ? 'alden' : 'ren', weapon: 'long' }, { quiet: true, gap: S.gap, immortal: S.mortal ? 1 : 'both' });
     const d = this.match.duel; if (S.mortal) d.f[0].armor.heart = 0; d.random = () => 0.999; if (S.cut) { const pick = d.chooseCut; d.chooseCut = (f, ...r) => f.id === 0 ? S.cut : pick.call(d, f, ...r); } this.clock = 0; this.long = S.dur; this.both = both;
     if (both) {
       const f = this.match.f[0], T = this.fx.trails[1], c = this.mocap.clips[this.id], a = S.az * Math.PI / 180, k = both === 'both' ? 2.3 : 0; this.ghost = new Actor(ASSETS[this.who], new Duel({ weapon: WEAPON[this.who], race: ROSTER[this.who].race }, {}, { gap: 3, seed: 1 }).f[0], this.stage.scene);
       this.at0 = { x: f.x + Math.cos(a) * k, z: f.z - Math.sin(a) * k, yaw: f.yaw }; this.match.actors[1].model.group.visible = this.match.actors[1].sword.group.visible = false; if (both === 'mixamo') this.match.actors[0].model.group.visible = this.match.actors[0].sword.group.visible = false;
-      T.u.uC.value.set(ROSTER[this.who].trail[0]); T.u.uD.value.set(ROSTER[this.who].trail[1]); this.tip = null; if (!c.loop) this.long = Math.max(S.dur, (c.start || 0) + c.n / c.fps + 0.35);
+      T.dress(null, ROSTER[this.who].trail); this.tip = null; if (!c.loop) this.long = Math.max(S.dur, (c.start || 0) + c.n / c.fps + 0.35);
     }
     this.left = [...S.run.map(([t, f]) => [t, f, 0]), ...(S.foe || []).map(([t, f]) => [t, f, 1])].sort((a, b) => a[0] - b[0]); if (fresh) this.cutTo = true;
   }
