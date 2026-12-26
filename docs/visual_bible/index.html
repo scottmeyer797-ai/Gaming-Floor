@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game visual bible</title>
-<meta name="claude:search" content="A scrollable visual bible for an anime duel game: art style options, character sheets, size comparison and short motion clips. Each item can be approved or sent back to be redone, with a note.">
+<meta name="claude:search" content="A scrollable visual bible for an anime duel game: anime art samples and player skins. Each item can be approved or sent back to be redone, with a note.">
 <style>
 :root{--bg:#15101c;--card:#221a2e;--ink:#f6eee2;--soft:#b9adc4;--ok:#3fbf7f;--no:#ff6a5c;--gold:#f0c668;color-scheme:dark}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
@@ -38,13 +38,9 @@ dialog{border:0;padding:0;background:#000;max-width:96vw;max-height:94vh}dialog:
 <main id="main"></main>
 <dialog id="zoom"><img alt=""></dialog>
 <script type="module">
-const CHARS = [['ren','Ren','Human wanderer, longsword'],['sylwen','Sylwen','Elf, thin sword'],['borin','Borin','Dwarf, greatsword'],['garrok','Garrok','Orc, greatsword'],['alden','Alden','Arena master and trainer'],['herald','The Herald','Demon lord’s champion']];
-const MOVES = [['idle','Idle'],['walk','Walk'],['strike','Attack'],['block','Block'],['dodge','Dodge back'],['hit','Hit reaction']];
-const LOOKS = [['A','Dawnline','The current 3D arena style.'],['B','Ink Chronicle','Grimmer, muted, heavy outline.'],['C','Mochi Pop','Cute pastel, bigger heads.']];
 const main = document.getElementById('main'), nav = document.getElementById('nav'), msg = document.getElementById('msg'), zoom = document.getElementById('zoom');
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const items = new Map(); let saved = {}, db = null, filter = 'all';
-const data = await fetch('clips.json').then(r => r.json()).catch(() => ({ clips: {} }));
 
 function item(id, src, title, sub, yes = 'Approve') {
   const video = src.endsWith('.mp4');
@@ -63,22 +59,11 @@ function section(id, label, text) { nav.append(el('a', { href: '#' + id, textCon
 section('art', 'Anime art', 'Made with a free image model (Animagine XL 4.0). These show the quality still art can reach. The outfit and sword still drift from picture to picture.');
 main.append(el('div', { className: 'grid wide' }, item('art-ren-action', 'art/ren-episode2.jpg', 'Ren in action', 'Sample')));
 main.append(el('div', { className: 'grid' }, item('art-ren-portrait', 'art/ren-portrait.jpg', 'Ren portrait', 'Sample'), item('art-ren-sheet', 'art/ren-sheet.jpg', 'Ren design sheet', 'Sample')));
-section('skins', 'Player skins', 'Eight ready-made looks any class can use. Weapons, armour and class outfits get layered on later.');
-main.append(el('div', { className: 'grid' }, ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => item('skin-' + i, `art/skin${i}.jpg`, 'Skin ' + i, 'First draft'))));
-section('look', '3D look', 'Pick one. Press “Use this look” on it, or Redo with a note if none is right. The 3D sheets and clips below are drawn in look A for now and can be redrawn in B or C. Tap a picture to see it large.');
-main.append(el('div', { className: 'grid wide' }, ...LOOKS.map(([k, n, s]) => item('look-' + k, `media/look-${k}.jpg`, `${k}: ${n}`, s, 'Use this look'))));
-for (const [who, name, who2] of CHARS) {
-  section(who, name, who2 + '. Name and design are placeholders until you approve them.');
-  const sheets = [item(who + '-turnaround', `media/${who}-turnaround.jpg`, name + ' turnaround', 'Front, three quarter, side, back')];
-  if (who !== 'herald') sheets.push(item(who + '-faces', `media/${who}-faces.jpg`, name + ' expressions', 'Calm, focus, shout, hurt, smile, fury'));
-  main.append(el('div', { className: 'grid wide' }, ...sheets));
-  main.append(el('div', { className: 'grid' }, ...MOVES.map(([m, label]) => {
-    const c = data.clips[`${who}-${m}`], t = c ? `${c.frames} frames, ${(c.frames / 30).toFixed(1)} s` + (c.wind ? `, hits after frame ${c.wind}` : '') : '';
-    return item(`${who}-${m}`, `media/${who}-${m}.mp4`, label, t);
-  })));
-}
-section('next', 'Not made yet', 'Say which of these you want first.');
-main.append(el('ul', {}, ...['Weapons and armour sheets', 'Arena and world regions (snow, forest, demon west)', 'Goblins, giants and dragons (new models needed)', 'Magic spells and effects', 'Sound reference for swings, blocks and hits'].map(t => el('li', { textContent: t }))));
+section('skins', 'Player skins', 'Eight ready-made looks any class can use. Pick option A or B for skin 1. Weapons, armour and class outfits get layered on later.');
+const SKINS = [['skin-1b', 'skin1b', 'Skin 1, option A', 'Redrawn: shadow agent'], ['skin-1c', 'skin1c', 'Skin 1, option B', 'Redrawn: shadow agent, short hair'], ['skin-2', 'skin2', 'Skin 2', ''], ['skin-3', 'skin3', 'Skin 3', ''], ['skin-4', 'skin4', 'Skin 4', ''], ['skin-5', 'skin5', 'Skin 5', ''], ['skin-6d', 'skin6d', 'Skin 6', 'Redrawn: spirit swordsman'], ['skin-7b', 'skin7b', 'Skin 7', 'Redrawn: armoured mercenary'], ['skin-8', 'skin8', 'Skin 8', '']];
+main.append(el('div', { className: 'grid' }, ...SKINS.map(([id, file, title, sub]) => item(id, `art/${file}.jpg`, title, sub))));
+section('next', 'Not made yet', 'The 3D renders and movement clips were taken off because they looked too basic. They will be remade once the method is chosen.');
+main.append(el('ul', {}, ...['3D or 2D characters, with smoother movement', 'Weapons and armour sheets', 'Arena and world regions (snow, forest, demon west)', 'Goblins, giants and dragons (new models needed)', 'Magic spells and effects', 'Sound reference for swings, blocks and hits'].map(t => el('li', { textContent: t }))));
 
 const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause()), { threshold: 0.3 });
 document.querySelectorAll('video').forEach(v => seen.observe(v));
