@@ -105,7 +105,7 @@ export const BUFFER = 0.22;            // seconds an early key press is remember
 // The anime style (src/char/anime.js): a longer wind-up that everyone can see coming, then the whole distance crossed in a blink and a long frozen finish.
 // dash: metres covered in the last `burst` seconds before the blow. past: how far a flat cut carries on behind the opponent.
 export const FLAIR = {
-  wind: 1.38, chain: 0.62, last: 1.35, recover: 1.6, burst: 0.10, past: 1.7, sprint: 1.25, thrown: 2.6, hurt: 1.8,
+  wind: 1.38, chain: 0.62, last: 1.35, recover: 1.6, burst: 0.10, past: 1.7, sprint: 1.25,
   dash: { diag: 2.3, flat: 3.0, rise: 2.6, over: 1.4, sweep: 2.4, thrust: 3.4, spin: 2.6, leap: 4.2 },
   dodge: { side: [1.25, 1.25], back: [1.55, 1.75], slide: [1.30, 1.25], roll: [1.25, 1.15] },   // distance, time
 };

@@ -101,7 +101,7 @@ export class Duel {
     this.separate();
   }
 
-  start(f, name, dur, extra) { if (name === 'hurt' && f.style === 'anime') dur *= FLAIR.hurt; f.act = { name, t: 0, dur, ...extra }; if (name !== 'strike' && name !== 'idle') f.chain = 0; }
+  start(f, name, dur, extra) { f.act = { name, t: 0, dur, ...extra }; if (name !== 'strike' && name !== 'idle') f.chain = 0; }
 
   control(f, dt) {
     const i = f.input, a = f.act;
@@ -398,7 +398,6 @@ export class Duel {
 
   // ---- movement
   shove(from, to, v) {
-    if (to.style === 'anime') v *= FLAIR.thrown;
     const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1;
     to.px += dx / d * v; to.pz += dz / d * v;
   }
