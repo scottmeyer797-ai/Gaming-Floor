@@ -23,7 +23,7 @@ const SCENES = {
   hurt: { foe: [tap('strike', 0.3, 'left'), tap('strike', 1.5, 'head')], run: [], gap: 1.0, dur: 3.0, az: 62, d: 4.3 },
   fall: { foe: [tap('strike', 0.3, 'heart')], run: [], gap: 1.0, dur: 4.2, az: 70, d: 5.2, mortal: 1 },
 };
-const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), silent = new Proxy({}, { get: () => () => 0 }), WEAPON = { ren: 'long', sylwen: 'thin', borin: 'great', garrok: 'great' }, GAP = 6;
+const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), silent = new Proxy({}, { get: () => () => 0 }), WEAPON = { ren: 'long', sylwen: 'thin', borin: 'great', garrok: 'great' }, GAP = 6, INSIDE = 8.2;
 
 // One version of the move, in its own window, with its own fight and its own camera. All windows share the arena and start together.
 class Booth {
@@ -33,7 +33,9 @@ class Booth {
     const mute = { pts: [], push() {}, dress() {}, mesh: {} }, fx = rec ? new Proxy(this.fx, { get: (t, k) => k === 'trails' ? [mute, t.trails[1]] : typeof t[k] === 'function' ? t[k].bind(t) : t[k] }) : this.fx, g = { stage: { scene: this.group }, arena: v.arena, fx, sound: silent, eye: v.eye, hud: null, calm: true }, m = this.match = g.match = new Match(g, { who, weapon: WEAPON[who], element: S.element, style: anime ? 'anime' : '' }, { who: who === 'ren' ? 'alden' : 'ren', weapon: 'long' }, { quiet: true, gap: S.gap, immortal: S.mortal ? 1 : 'both' });
     const d = m.duel; if (S.mortal) d.f[0].armor.heart = 0; d.random = () => 0.999; if (S.cut) { const pick = d.chooseCut; d.chooseCut = (f, ...r) => f.id === 0 ? S.cut : pick.call(d, f, ...r); } this.clock = 0; this.d = 0; this.az = null; this.long = S.dur; let late = 0;
     if (rec) {                                               // the recording stands in for the fighter; the fight underneath only drives the opponent
-      const f = m.f[0], c = v.mocap.clips[id]; late = c.lead || 0; this.ghost = new Actor(ASSETS[who], new Duel({ weapon: WEAPON[who], race: ROSTER[who].race }, {}, { gap: 3, seed: 1 }).f[0], this.group); this.spot = { x: f.x, z: f.z, yaw: f.yaw }; if (!c.loop) this.long = Math.max(S.dur + late, (c.start || 0) + c.n / c.fps + 0.35); this.fx.trails[0].dress(null, ROSTER[who].trail);
+      const f = m.f[0], c = v.mocap.clips[id]; late = c.lead || 0; this.ghost = new Actor(ASSETS[who], new Duel({ weapon: WEAPON[who], race: ROSTER[who].race }, {}, { gap: 3, seed: 1 }).f[0], this.group); this.spot = { x: f.x, z: f.z, yaw: f.yaw };
+      // a recording that travels starts further back, so that the blade arrives at the opponent and not past them
+      if (c.near) { const e = m.f[1], k = Math.round(c.hit * c.fps) * 3, D = Math.hypot(e.x - f.x, e.z - f.z), far = c.near + (ROSTER[who].race === 'orc' ? 0.35 : 0) + (c.pos[k + 2] - c.pos[2]) * this.ghost.rig.bind[0].y; this.spot.x = e.x + (f.x - e.x) / D * far; this.spot.z = e.z + (f.z - e.z) / D * far; } if (!c.loop) this.long = Math.max(S.dur + late, (c.start || 0) + c.n / c.fps + 0.35); this.fx.trails[0].dress(null, ROSTER[who].trail);
     }
     this.left = [...S.run.map(([t, f]) => [t + late, f, 0]), ...(S.foe || []).map(([t, f]) => [t + late, f, 1])].sort((a, b) => a[0] - b[0]); this.cut = true;
   }
@@ -49,12 +51,13 @@ class Booth {
     if (!(dt > 0)) return; g.bladeEnds(p0, p1); const v = g.tip ? g.tip.distanceTo(p1) / dt : 0; (g.tip ||= new THREE.Vector3()).copy(p1); if (c.blade !== false && v > 7.5) this.fx.trails[0].push(p0, p1);
   }
   camera(real) {
-    const S = this.S, v = this.v, [f, e] = this.match.f, c = v.stage.camera, me = this.ghost ? this.ghost.rig.pos[0] : f, x = S.solo ? me.x : (me.x + e.x) / 2, z = S.solo ? me.z : (me.z + e.z) / 2, k = this.cut ? 1 : 1 - Math.exp(-9 * real); this.at.x += (x - this.at.x) * k; this.at.z += (z - this.at.z) * k; this.cut = false;
+    const S = this.S, v = this.v, [f, e] = this.match.f, c = v.stage.camera, me = this.ghost ? this.ghost.rig.pos[0] : f, x = S.solo ? me.x : (me.x + e.x) / 2, z = S.solo ? me.z : (me.z + e.z) / 2, k = this.cut ? 1 : 1 - Math.exp(-(S.solo ? 26 : 9) * real); this.at.x += (x - this.at.x) * k; this.at.z += (z - this.at.z) * k; this.cut = false;
     const gap = S.solo ? 0 : Math.hypot(me.x - e.x, me.z - e.z);
     // in a narrow window the camera comes round behind the fighter's shoulder, so that both still fit when they stand far apart
-    if (this.az === null) { const a = S.az * Math.PI / 180, room = 9 * 2 * Math.tan(17 * Math.PI / 180) * c.aspect - 1.7, side = Math.abs(Math.sin(a)); this.az = gap * side > room ? Math.sign(a || 1) * Math.max(0.6, Math.asin(Math.min(1, Math.max(0, room / gap)))) : a; }
-    const az = this.az + v.spin.az, up = 0.10 + v.spin.up, apart = gap * Math.abs(Math.sin(az)), need = (apart + 1.7) / (2 * Math.tan(17 * Math.PI / 180) * c.aspect), far = Math.min(11, Math.max(S.d * (this.v.booths.length > 1 && this.v.rows ? 0.9 : 1), need)); this.d = this.d && k < 1 ? this.d + (far - this.d) * (1 - Math.exp(-3 * real)) : far; const d = this.d * v.spin.zoom;
-    c.fov = 34; c.near = 0.08; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(this.at.x + Math.sin(az) * Math.cos(up) * d, 0.95 + Math.sin(up) * d, this.at.z + Math.cos(az) * Math.cos(up) * d); c.position.y = Math.max(0.12, c.position.y); c.lookAt(this.at.x, 1.0, this.at.z); c.updateMatrixWorld();
+    if (this.az === null) { const a = S.az * Math.PI / 180, room = 9 * 2 * Math.tan(17 * Math.PI / 180) * c.aspect - 1.7, side = Math.abs(Math.sin(a)); this.az = gap * side > room ? Math.sign(a || 1) * Math.max(0.36, Math.asin(Math.min(1, Math.max(0, room / gap)))) : a; }
+    const az = this.az + v.spin.az, up = 0.10 + v.spin.up, apart = gap * Math.abs(Math.sin(az)), need = (apart + 1.7) / (2 * Math.tan(17 * Math.PI / 180) * c.aspect), far = Math.min(11, Math.max(S.d * (this.v.booths.length > 1 && this.v.rows ? 0.9 : 1), need)); this.d = this.d && k < 1 ? this.d + (far - this.d) * (1 - Math.exp(-3 * real)) : far; const want = this.d * v.spin.zoom;
+    let d = want; const dx = Math.sin(az) * Math.cos(up), dz = Math.cos(az) * Math.cos(up); while (d > 4 && Math.hypot(this.at.x + dx * d, this.at.z + dz * d) > INSIDE) d -= 0.1;   // stay in front of the banners round the arena, with a wider lens instead
+    c.fov = 2 * Math.atan(Math.tan(17 * Math.PI / 180) * want / d) * 180 / Math.PI; c.near = 0.08; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(this.at.x + Math.sin(az) * Math.cos(up) * d, 0.95 + Math.sin(up) * d, this.at.z + Math.cos(az) * Math.cos(up) * d); c.position.y = Math.max(0.12, c.position.y); c.lookAt(this.at.x, 1.0, this.at.z); c.updateMatrixWorld();
   }
 }
 
