@@ -1,5 +1,6 @@
-// All sound is made here from arithmetic: no recordings. Each effect is rendered once into memory, then played back.
-import { seeded } from '../game/duel.js';
+// Most sound is made here from arithmetic: each effect is rendered once into memory, then played back.
+// Steel, blows and steps also have real recordings (src/assets/sounds). Those lead, with the made-up version quietly underneath for body.
+import { RECORDED } from '../assets/sounds/index.js'; import { seeded } from '../game/duel.js';
 const TAU = Math.PI * 2, R = seeded(9), noise = () => R() * 2 - 1;
 const lowpass = fc => { let y = 0; return (x, sr, f = fc) => { const k = 1 - Math.exp(-TAU * f / sr); return (y += k * (x - y)); }; };
 const band = (q = 1) => { let l = 0, b = 0; return (x, f, sr) => { const g = Math.min(0.9, 2 * Math.sin(Math.PI * Math.max(20, Math.min(f, sr / 5)) / sr)); const h = x - l - b / q; b += g * h; l += g * b; return b; }; };
@@ -61,6 +62,8 @@ function voices(d, sr, n, env, pitch, loop) {                // many throats at 
 function seam(d, sr) { const m = Math.floor(sr * 0.5), n = d.length; for (let i = 0; i < m; i++) { const k = i / m; d[i] = d[i] * k + d[n - m + i] * (1 - k); } for (let i = 0; i < 400; i++) d[n - 1 - i] *= 1; d.loopEnd = (n - m) / sr; }
 function pluck(d, sr, f, bright) { const N = Math.max(2, Math.round(sr / f)), buf = new Float32Array(N); for (let i = 0; i < N; i++) buf[i] = noise() * (i < N * 0.5 ? 1 : 0.6); let y = 0; for (let i = 0; i < d.length; i++) { const j = i % N, k = (j + 1) % N; const s = buf[j]; y = bright * s + (1 - bright) * buf[k]; buf[j] = y * 0.9965; const t = i / sr; d[i] = s * Math.min(1, i / 30) * Math.exp(-t / 0.9) * 0.55; } }
 
+// how loud the recording is, and how much of the made-up sound stays underneath
+const LOUD = { step: 0.9, thud: 1.1, whoosh0: 0.55, whoosh1: 0.6, whoosh2: 0.7, slash: 0.8, bandage: 0.6 }, UNDER = { clang: 0.34, clash: 0.45, heavy: 0.55, plate: 0.4, whoosh0: 0.5, whoosh1: 0.5, whoosh2: 0.6, slash: 0.7, thud: 0.6, punch: 0.4, step: 0.35, drop: 0.5 };
 export class Sound {
   constructor() { this.on = false; this.muted = false; this.musicOn = true; this.raw = {}; this.b = {}; this.level = 0; this.vol = { master: 0.8, music: 0.5 }; }
   // the arithmetic happens while the game loads, so that the first click does not stutter
@@ -78,6 +81,7 @@ export class Sound {
     this.fx = c.createGain(); this.fx.connect(this.out); this.musicLow = c.createBiquadFilter(); this.musicLow.type = 'lowpass'; this.musicLow.frequency.value = 16000; this.music = c.createGain(); this.music.gain.value = this.musicOn ? this.vol.music : 0; this.musicLow.connect(this.music).connect(this.out); this.musicWet = c.createGain(); this.musicWet.gain.value = this.musicOn ? 1 : 0;
     const ir = c.createBuffer(2, c.sampleRate * 1.7, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k), l = lowpass(3800); for (let i = 0; i < d.length; i++) d[i] = l(noise(), c.sampleRate) * Math.pow(1 - i / d.length, 3.2) * (i < 900 ? 0.2 : 1); } this.rev = c.createConvolver(); this.rev.buffer = ir; const rg = c.createGain(); rg.gain.value = 0.55; this.rev.connect(rg).connect(this.out); this.musicWet.connect(this.rev);
     for (const [name, { d, sr, end }] of Object.entries(this.raw)) { const b = this.b[name] = c.createBuffer(1, d.length, sr); b.copyToChannel(d, 0); b.end = end; }
+    this.rec = {}; for (const [k, v] of Object.entries(RECORDED)) c.decodeAudioData(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)).then(b => { let at = 0; const d = b.getChannelData(0); while (at < d.length && Math.abs(d[at]) < 0.04) at++; b.from = Math.max(0, at - 30) / b.sampleRate; (this.rec[k.split('_')[0]] ||= []).push(b); }).catch(() => { /* the made-up sound plays alone */ });
     for (const k of ['wind', 'crowd', 'water', 'lava', 'forest']) this.bed(k, 0); this.bedLevel('crowd', this.crowd ?? 0.10); this.place(this.here); this.tune = new Music(this); this.tune.set(this.level);
   }
   bed(name, v) { const s = this.c.createBufferSource(), g = this.c.createGain(); s.buffer = this.b[name]; s.loop = true; s.loopStart = 0; s.loopEnd = this.b[name].end || s.buffer.duration; g.gain.value = v; s.connect(g).connect(this.fx); s.start(); (this.beds ||= {})[name] = g; }
@@ -85,8 +89,13 @@ export class Sound {
   place(o = {}) { this.here = o; this.bedLevel('wind', o.wind ?? 0.10); for (const k of ['water', 'lava', 'forest']) this.bedLevel(k, o.bed === k ? 0.16 : 0); this.bedLevel('crowd', this.crowd ?? 0.10); }
   bedLevel(name, v, t = 0.4) { if (name === 'crowd') { this.crowd = v; if (this.here?.hush) v = 0; } const g = this.beds?.[name]; if (g) g.gain.setTargetAtTime(v, this.c.currentTime, t); }
   play(name, o = {}) {
+    const real = this.rec?.[name] && !o.plain; if (real) { this.recorded(name, o); o = { ...o, v: (o.v ?? 0.7) * (UNDER[name] ?? 0.3) }; }
     if (!this.on || !this.b || (this.here?.hush && (name === 'cheer' || name === 'gasp'))) return; const list = this.b[name] ? [name] : Object.keys(this.b).filter(k => k.startsWith(name) && /\d$/.test(k)); if (!list.length) return; const c = this.c, s = c.createBufferSource(), g = c.createGain(), at = c.currentTime + (o.wait || 0); s.buffer = this.b[list[Math.random() * list.length | 0]]; s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary ?? 0.08)); g.gain.value = o.v ?? 0.6; let n = s.connect(g);
     if (o.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, o.pan)); n = g.connect(p); } n.connect(this.fx); if (o.wet !== 0) { const w = c.createGain(); w.gain.value = o.wet ?? 0.22; n.connect(w).connect(this.rev); } s.start(at);
+  }
+  recorded(name, o) {
+    const c = this.c, list = this.rec[name], b = list[Math.random() * list.length | 0], s = c.createBufferSource(), g = c.createGain(), at = c.currentTime + (o.wait || 0); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary ?? 0.12)); g.gain.value = (o.v ?? 0.7) * (LOUD[name] ?? 0.8); let n = s.connect(g);
+    if (o.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-0.8, Math.min(0.8, o.pan)); n = g.connect(p); } n.connect(this.fx); if (o.wet !== 0) { const w = c.createGain(); w.gain.value = o.wet ?? 0.22; n.connect(w).connect(this.rev); } s.start(at, b.from);
   }
   mute(m = !this.muted) { this.muted = m; if (this.on) this.out.gain.setTargetAtTime(m ? 0 : this.vol.master, this.c.currentTime, 0.03); return m; }
   setMusic(on) { this.musicOn = on; if (this.on) { const t = this.c.currentTime; this.music.gain.setTargetAtTime(on ? this.vol.music : 0, t, 0.1); this.musicWet.gain.setTargetAtTime(on ? 1 : 0, t, 0.1); } }

@@ -1,8 +1,8 @@
 // Every menu in the game. Each function builds one screen and calls back when something is chosen.
-import { h, keys, pressed } from './dom.js';
+import { ART } from '../assets/art/index.js'; import { h, keys, pressed } from './dom.js';
 import { ROSTER, PLAYABLE, DIFFICULTY } from '../play/roster.js'; import { clamp } from '../game/duel.js'; import { WEAPONS, RACES } from '../game/rules.js'; import { ARENAS } from '../world/arenas/index.js'; import { PLACES } from '../assets/arenas/index.js';
 export class Screens {
-  constructor(root, faces, sound) { this.root = root; this.sound = sound; this.pic = {}; for (const k of Object.keys(ROSTER)) this.pic[k] = faces[k].toDataURL(); root.addEventListener('pointerover', e => { if (e.target.closest?.('button') && e.target.closest('button') !== this.hover) { this.hover = e.target.closest('button'); sound.play('tick', { v: 0.25 }); } }); root.addEventListener('click', e => { if (e.target.closest?.('button')) sound.play('clack', { v: 0.5 }); }); }
+  constructor(root, faces, sound) { this.root = root; this.sound = sound; this.pic = {}; for (const k of Object.keys(ROSTER)) this.pic[k] = ART[k]?.face || faces[k].toDataURL(); root.addEventListener('pointerover', e => { if (e.target.closest?.('button') && e.target.closest('button') !== this.hover) { this.hover = e.target.closest('button'); sound.play('tick', { v: 0.25 }); } }); root.addEventListener('click', e => { if (e.target.closest?.('button')) sound.play('clack', { v: 0.5 }); }); }
   set(...els) { this.root.replaceChildren(...els); this.hover = null; const b = this.root.querySelector('[data-first]'); b?.focus({ preventScroll: true }); }
   add(el, ms) { this.root.append(el); if (ms) setTimeout(() => el.remove(), ms); return el; }
   clear() { this.root.replaceChildren(); }
@@ -21,9 +21,10 @@ export class Screens {
     const draw = () => {
       const side = (key, wkey, right) => {
         const who = cfg[key], r = ROSTER[who], fixed = right && ladder, list = right ? Object.keys(ROSTER) : PLAYABLE;
-        return h('div', { class: 'side ' + (right ? 'r' : 'l') }, h('div', { class: 'who big' }, r.name), h('div', { class: 'what' }, `${RACES[r.race].name} · ${fixed ? r.title : RACES[r.race].blurb}`),
-          fixed ? h('div', { class: 'line2', style: 'margin-left:auto' }, `“${r.line}”`) : h('div', { class: 'tiles' }, list.map(k => h('button', { class: 'tile', 'aria-label': ROSTER[k].name, 'aria-pressed': String(k === who), style: `--c:${ROSTER[k].color}`, onclick: () => { cfg[key] = k; cfg[wkey] = ROSTER[k].weapon; change(cfg); draw(); } }, h('img', { src: this.pic[k], alt: '' })))),
-          fixed ? null : h('div', { class: 'row' }, Object.entries(WEAPONS).map(([k, w]) => h('button', { class: 'opt', 'aria-pressed': String(cfg[wkey] === k), onclick: () => { cfg[wkey] = k; change(cfg); draw(); } }, h('b', {}, w.name), h('span', {}, w.blurb)))), this.bars(who, cfg[wkey], r.color));
+        const tile = k => h('button', { class: 'tile', 'aria-label': ROSTER[k].name, title: ROSTER[k].name, 'aria-pressed': String(k === who), style: `--c:${ROSTER[k].color}`, onclick: () => { cfg[key] = k; change(cfg); draw(); } }, h('img', { src: this.pic[k], alt: '' }));
+        return h('div', { class: 'side ' + (right ? 'r' : 'l') }, h('div', { class: 'who big' }, r.name), h('div', { class: 'what' }, r.skin ? r.title : `${RACES[r.race].name} · ${r.title}`),
+          h('div', { class: 'about' }, h('img', { class: 'art' + (ART[who] ? '' : ' snap'), src: ART[who]?.card || this.pic[who], alt: '' }), h('div', {}, this.bars(who, cfg[wkey], r.color), h('div', { class: 'line2' }, `“${r.line}”`))),
+          fixed ? null : [h('div', { class: 'cap' }, 'Skin'), h('div', { class: 'tiles' }, list.map(tile)), h('div', { class: 'cap' }, 'Weapon'), h('div', { class: 'arms' }, Object.entries(WEAPONS).map(([k, w]) => h('button', { class: 'opt', 'aria-pressed': String(cfg[wkey] === k), onclick: () => { cfg[wkey] = k; change(cfg); draw(); } }, h('b', {}, w.name)))), h('div', { class: 'blurb' }, WEAPONS[cfg[wkey]].blurb)]);
       };
       this.set(h('div', { class: 'pick screen' }, side('me', 'meWeapon'), side('foe', 'foeWeapon', true), this.strip(arena(), place), h('div', { class: 'go' }, h('button', { class: 'btn quiet', onclick: back }, 'Back'), h('div', { class: 'row', style: 'margin:0' }, Object.entries(DIFFICULTY).map(([k, d]) => h('button', { class: 'opt', 'aria-pressed': String(cfg.difficulty === k), onclick: () => { cfg.difficulty = k; change(cfg, true); draw(); } }, h('b', {}, d.name), h('span', {}, d.note)))), h('button', { class: 'btn', onclick: start, 'data-first': true }, ladder ? `Rung ${rung + 1}: fight` : 'Fight'))));
       this.root.firstChild.style.animation = this.drawn ? 'none' : ''; if (this.drawn) this.root.firstChild.style.opacity = 1; this.drawn = true;
