@@ -6,12 +6,18 @@ const v = new THREE.Vector3(), INK = '#150b1c', TAU = Math.PI * 2, ease = t => 1
 const NODES = { head: [0, 0.915], heart: [0.03, 0.735], left: [0.20, 0.655], right: [-0.20, 0.655], lthigh: [0.135, 0.385], rthigh: [-0.135, 0.385], back: [0, 0.72] };
 const mirror = { left: 'right', right: 'left', lthigh: 'rthigh', rthigh: 'lthigh' };
 export class Hud {
-  constructor(canvas, faces) { this.cv = canvas; this.c = canvas.getContext('2d'); this.faces = faces; this.words = []; this.bars = [{ b: 1, s: 1 }, { b: 1, s: 1 }]; this.hints = true; this.show = 1; this.t = 0; this.cut = null; this.anchor = null; this.label = ''; this.guides = true; this.focusSpot = null; }
+  constructor(canvas, faces) { this.cv = canvas; this.c = canvas.getContext('2d'); this.faces = faces; this.words = []; this.nums = []; this.numbers = true; this.bars = [{ b: 1, s: 1 }, { b: 1, s: 1 }]; this.hints = true; this.show = 1; this.t = 0; this.cut = null; this.anchor = null; this.label = ''; this.guides = true; this.focusSpot = null; }
   resize(w, h) { const d = Math.min(window.devicePixelRatio || 1, 1.5); this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px'; this.w = w; this.h = h; this.d = d; this.u = clamp(Math.min(w / 1920, h / 1080), 0.5, 2); }
   word(text, sub, at, color, size = 1) { this.words.push({ text, sub, at: at.clone(), color, size, t: 0, dx: (Math.random() - 0.5) * 0.10, tilt: -0.10 + (Math.random() - 0.5) * 0.12, side: Math.random() < 0.5 ? -1 : 1 }); if (this.words.length > 5) this.words.shift(); }
+  // how much blood a blow took. mine: it was taken from the player; big: head, back or heart
+  damage(n, at, mine, big) { if (!this.numbers) return; this.nums.push({ n: String(n), at: at.clone(), mine, big, t: 0, dx: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.5), size: typeof n === 'number' ? 34 + Math.min(34, n) : 60 }); if (this.nums.length > 8) this.nums.shift(); }
+  figures(real, eye) {
+    const { c, u, w, h } = this; for (const q of this.nums) q.t += real; this.nums = this.nums.filter(q => q.t < 0.95);
+    for (const q of this.nums) { const p = eye.project(q.at); if (p.behind) continue; const t = q.t / 0.95, k = t < 0.10 ? 1.7 - 7 * t : 1, x = p.x * w + q.dx * 120 * u * ease(t), y = p.y * h - (30 + 150 * t - 130 * t * t) * u; c.save(); c.globalAlpha = this.numA ?? 1; c.globalAlpha *= 1 - clamp((t - 0.7) / 0.3, 0, 1); this.text(q.n, x, y, { px: q.size * k, align: 'center', fill: q.mine ? '#ff6a5a' : q.big ? '#ffd23a' : '#ffffff', line: 10 }); c.restore(); }
+  }
   cutIn(who, mine) { this.cut = { who, mine, t: 0 }; }
-  clear() { this.words = []; this.cut = null; }
-  age(real) { this.t += real; for (const q of this.words) q.t += real; if (this.cut) this.cut.t += real; }
+  clear() { this.words = []; this.nums = []; this.cut = null; }
+  age(real) { this.t += real; for (const q of [...this.words, ...this.nums]) q.t += real; if (this.cut) this.cut.t += real; }
   wipe() { this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.cv.width, this.cv.height); }
   font(px, w = 800, f = 'Saira') { this.c.font = `${w} ${px * this.u}px "${f}", sans-serif`; }
   text(s, x, y, { px = 24, w = 800, f = 'Saira', fill = '#fff', stroke = INK, line = 6, align = 'left', skew = -0.16, base = 'alphabetic', sp = 0 } = {}) { const c = this.c; c.save(); c.translate(x, y); c.transform(1, 0, skew, 1, 0, 0); this.font(px, w, f); if ('letterSpacing' in c) c.letterSpacing = sp * this.u + 'px'; c.textAlign = align; c.textBaseline = base; c.lineJoin = 'round'; if (line) { c.strokeStyle = stroke; c.lineWidth = line * this.u; c.strokeText(s, 0, 0); } c.fillStyle = fill; c.fillText(s, 0, 0); const m = c.measureText(s).width; c.restore(); return m; }
@@ -20,9 +26,12 @@ export class Hud {
 
   draw(real, m, eye, input) {
     this.t += real; this.wipe(); const c = this.c; if (!m) return; c.setTransform(this.d, 0, 0, this.d, 0, 0);
+    if (this.clean) { this.anchor = null; this.place(m, eye); return; }
     if (this.show > 0.01) { c.globalAlpha = this.show; this.panel(m, m.view, 0, real); this.panel(m, 1 - m.view, 1, real); this.top(m); if (!m.duel.over) { this.star(m, eye, input); this.sword(m, eye); } c.globalAlpha = 1; }
-    this.lastStand(m); this.shouts(real, eye); this.cutting(real);
+    this.lastStand(m); this.figures(real, eye); this.shouts(real, eye); this.cutting(real);
   }
+  // the replay shows only words and numbers. k: size of the lettering
+  over(real, eye, k) { this.t += real; this.wipe(); const c = this.c, u = this.u; c.setTransform(this.d, 0, 0, this.d, 0, 0); this.u = k; this.figures(real, eye); this.shouts(real, eye); this.u = u; }
   // one fighter's condition, left for you and right for the foe
   panel(m, i, side, real) {
     const { c, u, w } = this, f = m.f[i], r = ROSTER[m.cfg[i].who], B = this.bars[side], W = Math.min(620 * u, w * 0.36), x0 = 132 * u, y = 44 * u, H = 26 * u, dir = side ? -1 : 1; const X = q => side ? w - q : q;

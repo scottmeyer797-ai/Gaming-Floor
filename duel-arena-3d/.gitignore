@@ -4,6 +4,7 @@ dist/*.map
 dist/moves/
 moves/mocap-src/
 moves/mocap.json
+dist/arenas/
 dist/full/
 moves/live.json
 dist/arms/

@@ -18,7 +18,11 @@ function split(G, isHead) {
   for (let i = 0; i < ix.length; i += 3) (isHead[main(ix[i])] ? out[1] : out[0]).push(ix[i], ix[i + 1], ix[i + 2]);
   return out.map(list => { if (!list.length) return null; const g = new THREE.BufferGeometry(); for (const n in G.attributes) g.setAttribute(n, G.attributes[n]); g.setIndex(new THREE.BufferAttribute(new ix.constructor(list), 1)); return g; });
 }
-const faces = {};
+const faces = new Map(), KEEP = 5;      // painted faces are big, so only the last few stay in memory
+function faceOf(name) {
+  const t = faces.get(name) || paintFace(FACES[name]); faces.delete(name); faces.set(name, t);
+  if (faces.size > KEEP) { const [old, tex] = faces.entries().next().value; faces.delete(old); tex.dispose(); tex.far?.dispose(); } return t;
+}
 export class Model {
   constructor(asset, o = {}) {
     const { meta, buf } = asset; this.meta = meta;
@@ -29,7 +33,7 @@ export class Model {
     });
     this.root.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton(this.bones);
-    const face = faces[meta.name] ||= paintFace(FACES[meta.name]);
+    const face = faceOf(meta.name);
     this.u = figureUniforms(paletteTexture(o.pal || meta.pal), face); this.u.uFaceBox.value.set(...meta.faceBox); wearCrest(this.u, meta.name);
     this.meshes = {}; this.headMeshes = []; const isHead = []; meta.bones.forEach((b, i) => { isHead[i] = b.name === 'head' || (b.parent >= 0 && isHead[b.parent]); });
     const fill = toonMaterial(this.u), line = lineMaterial(this.u, o.line ?? 2.3);

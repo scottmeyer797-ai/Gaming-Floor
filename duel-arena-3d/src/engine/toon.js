@@ -12,6 +12,10 @@ export const world = {                       // shared by every material
   uFogColor: { value: new THREE.Color(0.86, 0.66, 0.60) },
   uFogWest: { value: new THREE.Color(0.40, 0.10, 0.16) },
   uShadowMap: { value: null }, uShadowMatrix: { value: new THREE.Matrix4() }, uShadowOn: { value: 1 }, uShadowTexel: { value: 1 / 2048 },
+  uAir: { value: new THREE.Vector3(18, 1, 0) },                                       // where the haze begins, how thick it is, unused
+  uUnder: { value: new THREE.Vector4(0, 0, 0, 0.4) },                                 // light from below (lava, glowing water); w: how fast it fades with height
+  uDeep: { value: new THREE.Vector4(0, 0, 0, -999) }, uDeepR: { value: 10 },          // scenery sinks into this colour below height w
+  uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uLampC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uLamps: { value: 0 },   // small warm or cold lights: xyz, reach
   uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1280, 720) }, uInk: { value: 1 },
 };
 
@@ -27,11 +31,16 @@ float sunVisible(vec3 wp, float bias){
   return s * .2;
 }`;
 export const FOG_GLSL = /* glsl */`
-uniform vec3 uFogColor, uFogWest;
+uniform vec3 uFogColor, uFogWest, uAir;
 vec3 airTint(vec3 col, vec3 wp, vec3 eye, float density){
   vec3 d = wp - eye; float l = length(d); float west = smoothstep(.25, -.75, d.x / max(l, .001));
-  return mix(col, mix(uFogColor, uFogWest, west), 1. - exp(-max(0., l - 18.) * density));
+  return mix(col, mix(uFogColor, uFogWest, west), 1. - exp(-max(0., l - uAir.x) * density * uAir.y));
 }`;
+
+export const LAMP_GLSL = /* glsl */`
+uniform vec4 uLamp[6]; uniform vec3 uLampC[6]; uniform int uLamps; uniform vec4 uUnder;
+vec3 lampLight(vec3 wp, vec3 N){ vec3 s = vec3(0.); for (int i = 0; i < 6; i++) { if (i >= uLamps) break; vec3 d = uLamp[i].xyz - wp; float l = length(d), k = max(0., 1. - l / uLamp[i].w) * (.45 + .55 * dot(N, d / max(l, .01))); s += uLampC[i] * (smoothstep(.10, .13, k) * .35 + smoothstep(.28, .32, k) * .35 + k * .5); }
+  return s + uUnder.rgb * smoothstep(.35, -.65, N.y) * exp(-max(0., wp.y) * uUnder.w); }`;
 
 const toonVert = /* glsl */`
 #include <common>
@@ -57,10 +66,12 @@ uniform float uTime, uGlow, uFade; uniform mat3 uHeadInv; uniform vec4 uAura; un
 flat varying float vMat; varying vec3 vN, vW, vInfo, vBind;
 ${SHADOW_GLSL}
 ${FOG_GLSL}
+${LAMP_GLSL}
 #ifdef ENV
+uniform vec4 uDeep; uniform float uDeepR;
+#endif
 float hash3(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z); }
-#endif
 void main(){
   ivec2 m = ivec2(int(vMat + .5), 0);
   vec4 A = texelFetch(uPal, m, 0), B = texelFetch(uPal, m + ivec2(0,1), 0), C = texelFetch(uPal, m + ivec2(0,2), 0);
@@ -89,6 +100,16 @@ void main(){
       base = mix(base, f.rgb, f.a * front); shade = mix(shade, f.rgb * vec3(.80,.74,.88), f.a * front); ink = f.a * front;
     }
   }
+#ifndef ENV
+  bool cloth = !hair && !metal && !skin;
+  if (cloth || metal) {                                      // painted by hand: soft brush patches along the folds, a fine weave up close, colour that cools towards the ground
+    float near = smoothstep(.0045, .0012, length(fwidth(vBind)));
+    float n = noise3(vec3(vBind.x * 9., vBind.y * 3.6, vBind.z * 9.) + vMat * 7.), s = noise3(vec3(vBind.x * 34., vBind.y * 7., vBind.z * 34.) + vMat * 3.);
+    float tone = 1. + .070 * (smoothstep(.56, .60, n) - smoothstep(.42, .38, n)) + .040 * near * (smoothstep(.62, .66, s) - smoothstep(.34, .30, s));
+    if (cloth) tone *= 1. + .030 * near * sin(vBind.y * 1500.) * sin((vBind.x + vBind.z) * 1500.) * smoothstep(.0011, .0004, length(fwidth(vBind)));
+    base *= tone; shade *= mix(1., tone, .8); float low = smoothstep(1.05, .05, vBind.y); base *= mix(vec3(1.03, 1.02, 1.0), vec3(.80, .80, .90), low); shade *= mix(vec3(1.0), vec3(.80, .82, .96), low);
+  }
+#endif
   float crest = 0.;
   if (abs(vMat - uCrestMat) < .5 && vBind.z < uCrestBox.w) { // one brushed sign on the back
     vec2 q = vec2(uCrestBox.x - vBind.x, vBind.y - uCrestBox.y) / uCrestBox.z + .5; if (q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { crest = smoothstep(.42, .58, texture2D(uCrest, q).a); base = mix(base, uCrestCol.rgb, crest); shade = mix(shade, uCrestCol.rgb * vec3(.66, .58, .76), crest); }
@@ -99,8 +120,18 @@ void main(){
   float t = ndl * .5 + .5 - (1. - open) * .34;
   float lit = smoothstep(.50 - edge, .50 + edge, t) * smoothstep(.35, .65, sun);
   vec3 lo = shade * uFill, hi = base * uKey;
+#ifndef ENV
+  lo = lo * (skin ? 1.20 : 1.06) + uFill * vec3(.040, .046, .066);      // black cloth and shaded faces must still read at night
+#endif
   float deep = smoothstep(.10, .16, t + .10 * open);
   vec3 col = mix(mix(lo * vec3(.80,.78,.88), lo, deep), hi, lit);
+#ifndef ENV
+  float open_ = smoothstep(.35, .65, sun);
+  if (!metal) {                                              // a third tone where light turns away, and the warm line anime paints between light and shadow
+    col = mix(col, mix(lo, hi, .80), lit * (1. - smoothstep(.60, .60 + edge, t)) * (hair ? .5 : .75));
+    float rim_ = smoothstep(.50 - edge * 3.2, .50 - edge * .4, t) * (1. - lit) * open_; col = mix(col, skin ? shade * vec3(1.16, .74, .70) : base * base * 1.08, rim_ * (skin ? .62 : .42) * (1. - ink));
+  }
+#endif
   vec3 H = normalize(uSun + V);
   if (metal) {                                               // anime metal: hard bands that slide with the view
     vec3 R = reflect(-V, N); float b = R.y * .5 + .5 + R.x * .08;
@@ -123,10 +154,14 @@ void main(){
   float side = N.x;
   float rw = smoothstep(.60, .70, fr) * smoothstep(-.05, -.45, side), re = smoothstep(.66, .74, fr) * smoothstep(.0, .5, side);
   col = mix(col, uRimWest * 1.15 + base * .25, rw * rimK * .85 * (1. - ink)); col = mix(col, uRimEast * 1.2, re * rimK * .6 * (.35 + .65 * sun) * (1. - ink));
+  col += base * lampLight(vW, N);
   col += uCrestCol.rgb * crest * uCrestCol.a * (.8 + .2 * sin(uTime * 3.));
   if (!hair) col += C.rgb * uGlow * (1. + .25 * sin(uTime * 5. + vBind.y * 9.));
   col = mix(col, uAura.rgb, uAura.a * (smoothstep(.45, .8, fr) * .9 + .10));
   col = airTint(col, vW, cameraPosition, .012);
+#ifdef ENV
+  col = mix(col, uDeep.rgb, smoothstep(0., uDeepR, uDeep.w - vW.y));
+#endif
   col = mix(col, uFlash, step(.001, uFlash.r + uFlash.g + uFlash.b));
   if (uFade < 1. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > uFade) discard;
   float shine = hair ? 0. : max(C.r, max(C.g, C.b)) * 1.1 * uGlow; shine += uAura.a * .35 * smoothstep(.5, .85, fr);
@@ -156,12 +191,12 @@ void main(){
   vCol = s * s * .42 + vec3(.035, .02, .05);
 }`;
 const lineFrag = /* glsl */`
-uniform vec3 uFlash; uniform vec4 uAura; uniform float uFade; varying vec3 vCol, vW;
+uniform vec3 uFlash; uniform vec4 uAura, uDeep; uniform float uFade, uDeepR; varying vec3 vCol, vW;
 ${FOG_GLSL}
 void main(){
   if (distance(vW, cameraPosition) < .42) discard;           // no thick inside-out lines on an arm right in front of the eye
   if (uFade < 1. && fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) > uFade) discard;
-  vec3 c = mix(vCol, uAura.rgb * 1.6, uAura.a); c = airTint(c, vW, cameraPosition, .012);
+  vec3 c = mix(vCol, uAura.rgb * 1.6, uAura.a); c = airTint(c, vW, cameraPosition, .012); c = mix(c, uDeep.rgb, smoothstep(0., uDeepR, uDeep.w - vW.y));
   gl_FragColor = vec4(mix(c, uFlash * .0, step(.001, uFlash.r + uFlash.g + uFlash.b)), uAura.a * .5); }`;
 const depthVert = /* glsl */`
 #include <common>

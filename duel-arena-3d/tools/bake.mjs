@@ -1,8 +1,8 @@
 // Sculpts every fighter and writes compact mesh files that the game loads.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import * as all from './fighters.mjs';
+import * as fighters from './fighters.mjs'; import * as skins from './skins.mjs';
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/assets'); fs.mkdirSync(out, { recursive: true });
-const want = process.argv.slice(2), names = ['ren', 'sylwen', 'borin', 'garrok', 'alden', 'herald'].filter(n => all[n] && (!want.length || want.includes(n)));
+const all = { ...fighters, ...skins }, want = process.argv.slice(2), names = ['ren', 'sylwen', 'borin', 'garrok', 'alden', 'herald', 'crimson', 'brawler', 'courier', 'winter', 'saint', 'umbra', 'nocturne', 'drift', 'gale', 'warden', 'marshal'].filter(n => all[n] && (!want.length || want.includes(n)));
 for (const n of names) {
   const t0 = Date.now(), F = all[n](), groups = F.finish(), bufs = [], meta = { name: n, bones: F.bones, chains: F.chains, pal: F.pal, joints: F.J, build: F.B, ...F.meta, groups: {} };
   let off = 0; const put = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - b.length % 4) % 4; bufs.push(b, Buffer.alloc(pad)); const o = off; off += b.length + pad; return o; };

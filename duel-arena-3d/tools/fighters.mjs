@@ -503,3 +503,4 @@ export function herald() {
   F.meta = { eye: H.h(0, 0.108, 0.10), faceBox: [-0.1 * k, J.head[1] - 0.012 * k, 0.2 * k, 0.2 * k], headCenter: H.h(0, 0.150, -0.008), headR: 0.1 * k, height: 1.95 };
   return F;
 }
+export { slab, spin, headPart, cap, hairSkin, skirt, ribbon, ring, along, gloves, trousers, boots, lockSet, chainSkin };
