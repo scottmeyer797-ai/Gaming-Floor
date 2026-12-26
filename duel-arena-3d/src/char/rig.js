@@ -227,7 +227,7 @@ export class Rig {
 
   // ---- hair, scarf, coat: each bone chases its resting direction with a little delay
   initSprings(chains) {
-    const kind = { hair: { stiff: 34, drag: 0.30, fall: 0.6, wind: 0.5 }, cloth: { stiff: 13, drag: 0.24, fall: 4.6, wind: 0.8, most: 0.95 }, ribbon: { stiff: 7, drag: 0.17, fall: 3.0, wind: 2.6, most: 1.15 }, tail: { stiff: 10, drag: 0.16, fall: 4.5, wind: 1.1 } };
+    const kind = { hair: { stiff: 34, drag: 0.30, fall: 0.6, wind: 0.5 }, cloth: { stiff: 13, drag: 0.24, fall: 4.6, wind: 0.8, most: 0.95 }, ribbon: { stiff: 7, drag: 0.17, fall: 3.0, wind: 2.6, most: 1.15 }, tail: { stiff: 13, drag: 0.20, fall: 5.2, wind: 1.1, most: 1.05 } };
     this.chains = chains.map(c => {
       const k = { ...kind[c.kind || 'hair'], ...c }; const links = c.bones.map((id, i) => {
         const end = i + 1 < c.bones.length ? this.bind[c.bones[i + 1]] : V(...c.end), rest = V().subVectors(end, this.bind[id]);
