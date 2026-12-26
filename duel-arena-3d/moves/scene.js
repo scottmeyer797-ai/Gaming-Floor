@@ -39,13 +39,13 @@ export class Viewer {
     const S = this.S; if (!S) return; this.match?.dispose(); this.ghost?.dispose(); this.ghost = null; this.fx.clear();
     const both = this.show && this.show !== 'ours' && this.mocap?.has(this.id) ? this.show : null, still = { trails: [this.fx.trails[0], { pts: [], push() {}, dress() {}, mesh: {} }] }; this.g.fx = both ? new Proxy(still, { get: (t, k) => t[k] || (() => {}) }) : this.fx;
     this.match = new Match(this.g, { who: this.who, weapon: WEAPON[this.who], element: S.element }, { who: this.who === 'ren' ? 'alden' : 'ren', weapon: 'long' }, { quiet: true, gap: S.gap, immortal: S.mortal ? 1 : 'both' });
-    const d = this.match.duel; if (S.mortal) d.f[0].armor.heart = 0; d.random = () => 0.999; if (S.cut) { const pick = d.chooseCut; d.chooseCut = (f, ...r) => f.id === 0 ? S.cut : pick.call(d, f, ...r); } this.clock = 0; this.long = S.dur; this.both = both;
+    const d = this.match.duel; if (S.mortal) d.f[0].armor.heart = 0; d.random = () => 0.999; if (S.cut) { const pick = d.chooseCut; d.chooseCut = (f, ...r) => f.id === 0 ? S.cut : pick.call(d, f, ...r); } this.clock = 0; this.long = S.dur; this.both = both; this.late = 0; this.lane = 0;
     if (both) {
-      const f = this.match.f[0], T = this.fx.trails[1], c = this.mocap.clips[this.id], a = S.az * Math.PI / 180, k = both === 'both' ? 2.3 : 0; this.ghost = new Actor(ASSETS[this.who], new Duel({ weapon: WEAPON[this.who], race: ROSTER[this.who].race }, {}, { gap: 3, seed: 1 }).f[0], this.stage.scene);
-      this.at0 = { x: f.x + Math.cos(a) * k, z: f.z - Math.sin(a) * k, yaw: f.yaw }; this.match.actors[1].model.group.visible = this.match.actors[1].sword.group.visible = false; if (both === 'mixamo') this.match.actors[0].model.group.visible = this.match.actors[0].sword.group.visible = false;
-      T.dress(null, ROSTER[this.who].trail); this.tip = null; if (!c.loop) this.long = Math.max(S.dur, (c.start || 0) + c.n / c.fps + 0.35);
+      const f = this.match.f[0], T = this.fx.trails[1], c = this.mocap.clips[this.id], a = c.lane || c.deep ? 0 : S.az * Math.PI / 180, k = both === 'both' ? (c.deep ? 0 : c.lane ? 2.2 : 2.3) : 0; this.ghost = new Actor(ASSETS[this.who], new Duel({ weapon: WEAPON[this.who], race: ROSTER[this.who].race }, {}, { gap: 3, seed: 1 }).f[0], this.stage.scene);
+      this.at0 = { x: f.x + Math.cos(a) * k, z: f.z - Math.sin(a) * k - (c.deep && both === 'both' ? 2.6 : 0), yaw: f.yaw }; this.lane = both === 'both' && c.lane; if (c.lead) this.late = c.lead; this.match.actors[1].model.group.visible = this.match.actors[1].sword.group.visible = false; if (both === 'mixamo') this.match.actors[0].model.group.visible = this.match.actors[0].sword.group.visible = false;
+      T.dress(null, ROSTER[this.who].trail); this.tip = null; if (!c.loop) this.long = Math.max(S.dur + (c.lead || 0), (c.start || 0) + c.n / c.fps + 0.35);
     }
-    this.left = [...S.run.map(([t, f]) => [t, f, 0]), ...(S.foe || []).map(([t, f]) => [t, f, 1])].sort((a, b) => a[0] - b[0]); if (fresh) this.cutTo = true;
+    this.left = [...S.run.map(([t, f]) => [t + this.late, f, 0]), ...(S.foe || []).map(([t, f]) => [t + this.late, f, 1])].sort((a, b) => a[0] - b[0]); if (fresh) this.cutTo = true;
   }
   frame(real) {
     const S = this.S, m = this.match; if (!m) return; this.stage.watch(real * 1000); const dt = Math.min(real, 0.05) * this.speed, slow = m.slowLeft > 0 ? m.slow : 1; this.real += real;
@@ -61,7 +61,7 @@ export class Viewer {
   x0(f) { return this.home?.f === f ? this.home : (this.home = { f, x: f.x, z: f.z }); }
   camera(real) {
     const S = this.S, [f, e] = this.match.f, c = this.stage.camera, g = this.ghost?.rig.pos[0], x = g ? (this.both === 'both' ? (f.x + g.x) / 2 : g.x) : S.solo ? f.x : (f.x + e.x) / 2, z = g ? (this.both === 'both' ? (f.z + g.z) / 2 : g.z) : S.solo ? f.z : (f.z + e.z) / 2, k = this.cutTo ? 1 : 1 - Math.exp(-9 * real); this.at.x += (x - this.at.x) * k; this.at.z += (z - this.at.z) * k; this.cutTo = false;
-    const wide = Math.max(1, (this.both === 'both' ? 1.5 : 1.15) / c.aspect), d = (this.both === 'both' ? Math.max(6.4, S.d) : S.d) * this.spin.zoom * wide, az = S.az * Math.PI / 180 + this.spin.az, up = 0.10 + this.spin.up; c.fov = 34; c.near = 0.08; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(this.at.x + Math.sin(az) * Math.cos(up) * d, 0.95 + Math.sin(up) * d, this.at.z + Math.cos(az) * Math.cos(up) * d); c.position.y = Math.max(0.12, c.position.y); c.lookAt(this.at.x, 0.92, this.at.z); c.updateMatrixWorld();
+    const wide = Math.max(1, (this.both === 'both' ? 1.5 : 1.15) / c.aspect), d = (this.both === 'both' ? Math.max(this.lane ? 5.8 : 6.4, S.d, g ? Math.hypot(f.x - g.x, f.z - g.z) * 2.1 : 0) : S.d) * this.spin.zoom * wide, az = (this.lane ? 16 : S.az) * Math.PI / 180 + this.spin.az, up = 0.10 + this.spin.up; c.fov = 34; c.near = 0.08; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(this.at.x + Math.sin(az) * Math.cos(up) * d, 0.95 + Math.sin(up) * d, this.at.z + Math.cos(az) * Math.cos(up) * d); c.position.y = Math.max(0.12, c.position.y); c.lookAt(this.at.x, 0.92, this.at.z); c.updateMatrixWorld();
   }
 }
 window.MoveViewer = Viewer;
