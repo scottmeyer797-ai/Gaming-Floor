@@ -9,13 +9,13 @@ export function otherColours(pal) {                          // a second outfit 
 export class Match {
   // a, b: { who, weapon, level, tell, temper (none = a person plays) }
   constructor(g, a, b, o = {}) {
-    this.g = g; this.o = o; const scene = g.stage.scene, F = c => { const r = ROSTER[c.who]; return { name: r.name, race: c.race || r.race, weapon: c.weapon || r.weapon, level: c.level, tell: c.tell, noLastStand: c.noLastStand, bandages: c.bandages }; };
+    this.g = g; this.o = o; const scene = g.stage.scene, F = c => { const r = ROSTER[c.who]; return { name: r.name, race: c.race || r.race, weapon: c.weapon || r.weapon, level: c.level, style: c.style, tell: c.tell, noLastStand: c.noLastStand, bandages: c.bandages }; };
     this.cfg = [a, b]; this.duel = new Duel(F(a), F(b), { seed: (Math.random() * 1e9) | 0, random: Math.random, immortal: o.immortal ?? null, gap: o.gap ?? 2.7 }); this.f = this.duel.f;
     if (o.axis !== undefined) { const s = Math.sin(o.axis), c = Math.cos(o.axis), g0 = o.gap ?? 2.7; this.f.forEach((q, i) => { q.x = s * (i ? g0 : -g0); q.z = c * (i ? g0 : -g0); q.yaw = o.axis + (i ? Math.PI : 0); }); }
     this.actors = [a, b].map((c, i) => new Actor(ASSETS[c.who], this.f[i], scene, i && a.who === b.who ? { pal: otherColours(ASSETS[c.who].meta.pal) } : {}));
     this.brains = [a, b].map((c, i) => c.temper ? new Brain(this.duel, this.f[i], o.react && o.react !== 1 ? { ...TEMPERS[c.temper], react: TEMPERS[c.temper].react * o.react } : TEMPERS[c.temper], Math.random) : null);
     this.hold = 0; this.slow = 1; this.slowLeft = 0; this.t = 0; this.log = []; this.quiet = o.quiet; this.active = o.active ?? true; this.stepAt = [0, 0]; this.beatAt = 0; this.dripAt = [0, 0]; this.auraAt = 0; this.endAt = null; this.listeners = []; this.view = o.view ?? 0; this.speedK = 0; this.focus = [0.5, 0.5];
-    [a, b].forEach((c, i) => { const r = ROSTER[c.who], t = g.fx.trails[i]; t.dress(c.element ?? r.element, r.trail); t.pts = []; });
+    [a, b].forEach((c, i) => { const r = ROSTER[c.who], t = g.fx.trails[i]; t.dress(c.element ?? r.element, r.trail); if (c.style === 'anime') t.life *= 1.6; t.pts = []; });
     for (let k = 0; k < 2; k++) this.actors.forEach((x, i) => x.update(0, this.actors[1 - i]));
   }
   dispose() { this.actors.forEach(a => a.dispose()); this.g.fx.trails.forEach(t => { t.pts = []; t.mesh.visible = false; }); }
@@ -50,6 +50,12 @@ export class Match {
         if (a.name === 'dodge' && a.kind === 'slide' && a.t < a.dur * 0.7) fx.dust(f.x, f.z, 1, { size: 0.9, dx: -a.dx * 1.2, dz: -a.dz * 1.2 });
         if (f.wounds.length && !f.dead && this.t > this.dripAt[i]) { this.dripAt[i] = this.t + clamp(0.5 / f.wounds.length, 0.08, 0.5) * (0.6 + Math.random() * 0.8); const w = f.wounds[Math.random() * f.wounds.length | 0]; fx.drip(x.rig.spot(w.spot, tmp)); }
         if (x.dropped) { x.dropped = false; if (f.act.name !== 'dead') { sound.play('drop', { v: 0.5 }); fx.dust(x.sword.group.position.x, x.sword.group.position.z, 4); fx.sparks(x.sword.group.position, tmp.set(0, 1, 0), 6, { push: 0.4 }); } }
+      }
+      if (x.style === 'anime') {
+        x.trailBehind(dt, ROSTER[this.cfg[i].who].trail[1]); const slam = a.cut === 'over' || a.cut === 'leap';
+        if (a.name === 'strike' && !a.gust && a.wind - a.t < 0.10) { a.gust = true; fx.dust(f.x, f.z, 9, { size: 1.1, speed: 1.5 }); }
+        if (a.name === 'strike' && a.landed && !a.boom) { a.boom = true; if (slam) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); fx.ring(f.x + s * 0.9, f.z + c * 0.9, a.cut === 'leap' ? 4.2 : 3); fx.dust(f.x + s * 0.9, f.z + c * 0.9, 12, { size: 1.2, speed: 2.2 }); } }
+        if (a.name === 'strike' && a.through && dt > 0) fx.dust(f.x, f.z, 1, { size: 0.9 });
       }
       const u = x.model.u.uAura.value, s = x.sword.u.uAura.value, on = f.last.active && !this.duel.over ? 0.85 + 0.15 * Math.sin(this.t * 14) : 0; u.x = 1; u.y = 0.22; u.z = 0.12; u.w += (on - u.w) * Math.min(1, real * 7); s.copy(u); x.model.u.uGlow.value = x.sword.u.uGlow.value = 1 + u.w * 1.2;
       if (f.last.active && !this.duel.over && this.t > this.auraAt) { this.auraAt = this.t + 0.035; tmp.set(f.x, 0.9, f.z); fx.motes(tmp, 2, Math.random() < 0.5 ? '#ff5a30' : '#ffb060', 1.6); }

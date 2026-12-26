@@ -1,6 +1,6 @@
 // One fighter on screen: reads the fight's state, picks the pose, smooths between moves, drives the face and the sword.
 import * as THREE from 'three';
-import { Model } from './model.js'; import { Rig } from './rig.js'; import { Sword } from './weapons.js'; import * as M from './poses.js'; import { strike } from './cuts.js'; import * as Anime from './anime.js';
+import { Model } from './model.js'; import { Rig } from './rig.js'; import { Sword } from './weapons.js'; import * as M from './poses.js'; import { strike } from './cuts.js'; import * as Anime from './anime.js'; import { Echo } from './echo.js';
 const KEYS = ['hip', 'hipR', 'chestR', 'headR', 'g', 'l', 'r', 'poleL', 'poleR', 'fl', 'fr', 'look', 'two', 'tumble', 'lay', 'sink'];
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const flat = P => { const o = []; for (const k of KEYS) Array.isArray(P[k]) ? o.push(...P[k]) : o.push(P[k]); return o; };
@@ -14,9 +14,11 @@ export class Actor {
   constructor(asset, fighter, scene, o = {}) {
     this.f = fighter; this.model = new Model(asset, o); this.rig = new Rig(this.model); this.sword = new Sword(fighter.weapon, fighter.weaponId, asset.meta.name);
     scene.add(this.model.group, this.sword.group); this.scene = scene; this.time = Math.random() * 5; this.jolt = 0; this.joltV = 0; this.off = null; this.offB = new THREE.Vector3(); this.offBV = new THREE.Vector3(); this.mode = ''; this.blinkAt = 2; this.ready = 1; this.ground = null; this.expr = 'calm';
-    this.head = new THREE.Vector3();
+    this.head = new THREE.Vector3(); this.style = fighter.style;
   }
-  dispose() { this.scene.remove(this.model.group, this.sword.group); this.model.skeleton.dispose(); this.model.u.uPal.value.dispose(); this.sword.u.uPal.value.dispose(); }
+  // afterimages of the anime style; tint: the colour they are made of
+  trailBehind(dt, tint) { const f = this.f, a = f.act, fast = a.name === 'strike' ? !a.landed ? a.wind - a.t < 0.11 && Math.hypot(f.vx, f.vz) > 5 : !!a.through : a.name === 'dodge' && a.t < a.dur * 0.55; if (!this.echo && !fast) return; (this.echo ||= new Echo(this, this.scene, tint)).update(dt, fast); }
+  dispose() { this.echo?.dispose(); this.scene.remove(this.model.group, this.sword.group); this.model.skeleton.dispose(); this.model.u.uPal.value.dispose(); this.sword.u.uPal.value.dispose(); }
   hitBlade(k = 1) { this.jolt = Math.min(this.jolt + k, 1.6); }
 
   target(foe) {                                             // the aimed weak spot, seen from between this fighter's shoulders
