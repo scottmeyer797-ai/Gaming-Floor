@@ -32,7 +32,7 @@ export class Stage {
   }
   dispose() { this.r.dispose(); }
   // where the light comes from; menus turn it so faces are lit
-  sun(x = 0.70, y = 0.62, z = 0.34) { world.uSun.value.set(x, y, z).normalize(); this.sunCam.position.copy(world.uSun.value).multiplyScalar(30); this.sunCam.lookAt(0, 0, 0); this.sunCam.updateMatrixWorld(true); }
+  sun(x = this.sunAt?.[0] ?? 0.70, y = this.sunAt?.[1] ?? 0.62, z = this.sunAt?.[2] ?? 0.34) { world.uSun.value.set(x, y, z).normalize(); this.sunCam.position.copy(world.uSun.value).multiplyScalar(30); this.sunCam.lookAt(0, 0, 0); this.sunCam.updateMatrixWorld(true); }
   get quality() { return TIERS[this.tier]; }
   setTier(n) { n = Math.max(0, Math.min(TIERS.length - 1, n)); this.rest(); if (n === this.tier) return; this.tier = n; this.resize(this.w, this.h); }
   // picture size of a quality step on this screen
@@ -57,6 +57,7 @@ export class Stage {
     const auto = scene.matrixWorldAutoUpdate; scene.matrixWorldAutoUpdate = false;
     world.uShadowMatrix.value.multiplyMatrices(this.sunCam.projectionMatrix, this.sunCam.matrixWorldInverse); world.uShadowOn.value = 0;
     scene.overrideMaterial = this.depthMat; r.setRenderTarget(this.sunRT); r.clear(); r.render(scene, this.sunCam); scene.overrideMaterial = null; world.uShadowOn.value = 1;
+    this.before?.(camera);                                    // an arena may draw its reflection here
     r.setRenderTarget(this.main); r.clear(); r.render(scene, camera); scene.matrixWorldAutoUpdate = auto; this.polys = r.info.render.triangles;
     const c = this.chain; this.brightMat.uniforms.t.value = this.main.texture; this.draw(this.brightMat, c[0]);
     for (let i = 1; i < c.length; i++) { this.downMat.uniforms.t.value = c[i - 1].texture; this.downMat.uniforms.px.value.set(1 / c[i - 1].width, 1 / c[i - 1].height); this.draw(this.downMat, c[i]); }

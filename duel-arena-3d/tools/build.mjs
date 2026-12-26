@@ -1,7 +1,7 @@
 // npm run build -> dist/duel-arena-3d.html: the whole game (code, fighters, fonts) in one file that opens with a double-click.
 import esbuild from 'esbuild'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const loader = { '.bin': 'binary', '.json': 'json', '.woff2': 'dataurl', '.css': 'text' };
+export const loader = { '.bin': 'binary', '.json': 'json', '.woff2': 'dataurl', '.css': 'text', '.jpg': 'dataurl' };
 // the notices that three.js and the fonts ask to travel with every copy
 const notices = () => { const read = p => fs.readFileSync(path.join(root, 'node_modules', p, 'LICENSE'), 'utf8').trim(), fonts = ['reggae-one', 'yuji-boku', 'saira-extra-condensed'].map(f => read('@fontsource/' + f)); return ['This page contains three.js and three fonts (Reggae One, Yuji Boku, Saira Extra Condensed), the fonts cut down to the characters used here.', 'three.js: ' + read('three'), ...fonts.map(t => t.split('\n')[0]), fonts[0].slice(fonts[0].indexOf('SIL OPEN FONT LICENSE'))].join('\n\n').replace(/-{2,}/g, ''); };
 export async function page({ entry = 'src/start.js', minify = true } = {}) {

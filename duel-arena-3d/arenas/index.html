@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Duel arena themes</title>
+<meta name="claude:search" content="Seven live 3D duel arenas for an anime sword game: moonlit shrine, dragon skeleton over lava, sky castle, giant forest, frozen lake, field of swords, and the first stadium. Watch a duel in each, then pick one with a note.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reggae+One&family=Saira:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--plum:#2a1430;--deep:#1d0d23;--ink:#fff1dd;--soft:#d9bfc6;--sun:#ffb23e;--red:#ff5a4a;--jade:#5fd6a0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow-x:clip}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;min-height:44px;border-radius:6px;background:#47264d}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+main{display:grid;grid-template-rows:minmax(0,1fr) auto auto;height:100vh;height:100dvh}
+#box{position:relative;overflow:hidden;background:var(--plum)}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:600;padding:20px;background:var(--deep);transition:opacity .3s}#load.off{opacity:0;pointer-events:none}
+#views{position:absolute;right:14px;top:14px;display:flex;gap:4px}#views button{padding:0 14px;font-weight:600;background:var(--deep)}#views button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+#judge{display:grid;grid-template-columns:minmax(260px,1fr) auto minmax(220px,340px);gap:10px 24px;align-items:center;padding:14px 20px 12px;background:var(--deep)}
+h1{font:400 clamp(26px,3.4vw,42px)/1.1 "Reggae One",serif;margin:0;text-wrap:balance}#what{margin:4px 0 0;max-width:58ch}
+#btns{display:flex;gap:8px}#btns button{font-weight:700;font-size:17px;min-height:52px;padding:0 20px;white-space:nowrap}
+#btns .pick{background:var(--sun);color:#331c00}#btns .maybe{background:#8fc4ff;color:#0d2340}#btns .no{background:#6d4274}
+#btns.set button[aria-pressed=false]{opacity:.5}#btns button[aria-pressed=true]{box-shadow:0 0 0 3px var(--deep),0 0 0 6px var(--ink)}
+textarea{display:block;width:100%;padding:8px 11px;height:52px;resize:vertical;border:1px solid #7c5582;border-radius:6px;background:var(--plum);font-size:16px}
+#msg{min-height:21px;margin:2px 0 0;font-size:14px;color:var(--soft)}
+#list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;padding:8px 20px 16px;background:var(--deep)}
+#list button{position:relative;padding:0;overflow:hidden;text-align:left;background:var(--plum);display:flex;flex-direction:column}
+#list img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover}#list span{padding:5px 9px 6px;font-size:14px;font-weight:600;line-height:1.25;flex:1}
+#list button[aria-current=true]{background:var(--ink);color:var(--deep)}
+#list i{position:absolute;left:6px;top:6px;padding:1px 9px;border-radius:5px;font-style:normal;font-size:13px;font-weight:700}#list i:empty{display:none}
+i.pick{background:var(--sun);color:#331c00}i.maybe{background:#8fc4ff;color:#0d2340}i.no{background:var(--deep);color:var(--ink)}
+@media(max-width:900px){main{display:block;height:auto}#box{position:sticky;top:0;height:46vh;height:46svh;z-index:2}#judge{grid-template-columns:1fr;padding:12px 14px;gap:10px}#btns button{flex:1;padding:0 6px}#list{grid-template-columns:1fr 1fr;padding:6px 14px 24px}#views{right:8px;top:8px}}
+@media(prefers-reduced-motion:reduce){#load{transition:none}}
+</style></head><body>
+<main><div id="box"><canvas id="view" aria-label="A duel playing live in the chosen arena. Drag to look around."></canvas><div id="views" role="group" aria-label="Camera"></div><div id="load" role="status">Building the arena</div></div>
+<section id="judge"><div><h1 id="name">Duel arena themes</h1><p id="what"></p></div>
+<div id="btns" role="group" aria-label="Your verdict"><button class="pick" data-v="pick">This is the one</button><button class="maybe" data-v="maybe">Maybe</button><button class="no" data-v="no">No</button></div>
+<div><textarea id="note" aria-label="Notes on this arena" placeholder="Anything to change or mix in? (optional)"></textarea><p id="msg" role="status">Drag the picture to look around.</p></div></section>
+<nav id="list" aria-label="Arenas"></nav></main>
+<script src="arena.js"></script>
+<script type="module">
+const $ = i => document.getElementById(i), info = Object.fromEntries(ARENAS.map(a => [a.id, a])), rows = {}, WORD = { pick: 'The one', maybe: 'Maybe', no: 'No' }, V = window.viewer = new ArenaViewer(), hot = window.claude?.hot;
+let now = 'moon', saved = {}, db = null, ready = false, typing = null, wait;
+for (const a of ARENAS) { const b = document.createElement('button'), p = document.createElement('img'), s = document.createElement('span'), i = document.createElement('i'); p.src = a.pic; p.alt = ''; s.textContent = a.id === 'dawn' ? a.name + ' (current)' : a.name; b.append(p, s, i); b.onclick = () => go(a.id); $('list').append(b); rows[a.id] = b; }
+for (const [v, t] of [['duel', 'Duel'], ['wide', 'Whole arena']]) { const b = document.createElement('button'); b.textContent = t; b.dataset.v = v; b.setAttribute('aria-pressed', v === 'duel'); b.onclick = () => look(v); $('views').append(b); }
+function look(v) { V.view = v; for (const x of $('views').children) x.setAttribute('aria-pressed', x.dataset.v === v); }
+function draw() { for (const id in rows) { const v = saved[id]?.verdict || '', i = rows[id].lastChild; rows[id].setAttribute('aria-current', id === now); i.className = v; i.textContent = WORD[v] || ''; } const v = saved[now]?.verdict; $('btns').className = v ? 'set' : ''; for (const b of $('btns').children) b.setAttribute('aria-pressed', b.dataset.v === v); if (typing !== now) $('note').value = saved[now]?.note || ''; }
+async function go(id) { if (!info[id]) return; flush(); now = id; typing = null; $('name').textContent = info[id].name; $('what').textContent = info[id].vibe; draw(); if (!ready) return; $('load').classList.remove('off'); await new Promise(r => setTimeout(r, 60)); try { await V.go(id); } catch (e) { fail(e); return; } if (V.arena.id === now) $('load').classList.add('off'); }
+const fail = e => { $('load').classList.remove('off'); $('load').textContent = 'The 3D view could not start here. Try a current Chrome, Edge or Safari with graphics acceleration on.'; console.error(e); };
+async function save(id, verdict, note) { if (!db) { $('msg').textContent = 'Not saved. Open this page on claude.ai while signed in.'; return; } saved[id] = { verdict, note }; draw(); try { await db.doc('verdicts/' + id).set({ verdict, note, at: new Date().toISOString() }); $('msg').textContent = 'Saved'; if (typing === id && $('note').value === note) typing = null; } catch { $('msg').textContent = 'That did not save. Press the button again.'; } }
+function flush() { clearTimeout(wait); if (typing && $('note').value !== (saved[typing]?.note || '')) save(typing, saved[typing]?.verdict || '', $('note').value); }
+for (const b of $('btns').children) b.onclick = async () => { clearTimeout(wait); const v = b.dataset.v, off = saved[now]?.verdict === v, id = now, note = $('note').value, before = Object.keys(saved).filter(x => x !== id && saved[x].verdict === 'pick'); await save(id, off ? '' : v, note); if (db && v === 'pick' && !off) for (const x of before) await save(x, 'maybe', saved[x].note || ''); };   // only one can be the one
+$('note').oninput = () => { typing = now; clearTimeout(wait); wait = setTimeout(flush, 900); }; hot?.snapshot?.(() => ({ now, view: V.view, typing, note: $('note').value }));
+addEventListener('keydown', e => { if (e.target.id === 'note') return; const n = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (n) { e.preventDefault(); go(ARENAS[(ARENAS.findIndex(a => a.id === now) + n + ARENAS.length) % ARENAS.length].id); } });
+const boot = d => { if (d?.view) look(d.view); go(info[d?.now] ? d.now : 'moon'); if (d?.typing) { typing = d.typing; $('note').value = d.note; } }; if (hot?.ready) hot.ready(boot); else boot(hot?.data);
+(async () => { try { await V.start($('view'), $('box'), window.TEST || {}); ready = true; await go(now); let last = performance.now(); if (!window.TEST) requestAnimationFrame(function loop(t) { requestAnimationFrame(loop); const ms = Math.max(0, t - last); last = t; if (!document.hidden) V.frame(Math.min(ms / 1000, 0.1)); }); } catch (e) { fail(e); } window.up = true; })();
+db = window.claude?.use ? await window.claude.use('db') : null;
+if (db) db.collection('verdicts').onSnapshot(s => { saved = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); draw(); }, () => { $('msg').textContent = 'Could not load your saved choices. Reload to try again.'; });
+else $('msg').textContent = 'Choices can only be saved on claude.ai while signed in.';
+</script></body></html>

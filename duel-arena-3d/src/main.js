@@ -1,7 +1,7 @@
 // Dawnline: a 3D duel arena. This file is the director: it switches between title, choosing, fighting, lesson and results.
 import * as THREE from 'three';
 import css from './ui/style.css'; import { loadFonts } from './ui/fonts.js'; import { Screens } from './ui/screens.js'; import { h } from './ui/dom.js';
-import { Stage } from './engine/stage.js'; import { Sound } from './engine/sound.js'; import { Arena } from './world/arena.js'; import { Effects } from './world/fx.js';
+import { Stage } from './engine/stage.js'; import { Sound } from './engine/sound.js'; import { ARENAS, arenaById, openArena } from './world/arenas/index.js'; import { Effects } from './world/fx.js';
 import { Eye } from './play/camera.js'; import { Input } from './play/input.js'; import { Hud } from './play/hud.js'; import { Match } from './play/match.js'; import { Lesson } from './play/lesson.js'; import { portraits } from './play/portraits.js'; import { ROSTER, LADDER, DIFFICULTY } from './play/roster.js'; import { clamp, lerp, wrap } from './game/duel.js';
 const PI = Math.PI, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, tick = () => new Promise(r => setTimeout(r));
 const FOE = { ren: { temper: 'elf', tell: 1.8, axis: PI }, alden: { axis: PI * 0.86 }, borin: { axis: PI * 1.0 }, sylwen: { axis: -2.75 }, garrok: { axis: -2.2 }, herald: { axis: -PI / 2 } }; for (const l of LADDER) Object.assign(FOE[l.who], { temper: l.temper, tell: l.tell, level: l.level });
@@ -9,14 +9,14 @@ const HINTS = ['[MOUSE] pick a spot', '[LEFT] strike', '[RIGHT] guard', '[SPACE]
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem('dawnline-' + k) || '{}') }; } catch { return { ...d }; } }, set(k, v) { try { localStorage.setItem('dawnline-' + k, JSON.stringify(v)); } catch { /* private window: nothing is kept */ } } };
 
 export class App {
-  constructor() { this.mode = 'boot'; this.time = 0; this.last = 0; this.paused = false; this.opts = store.get('options', { difficulty: 'normal', first: false, guides: true, sens: 1, volume: 0.8, music: true, blood: 'red', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto', hints: true }); this.save = store.get('save', { rung: 0, who: 'ren', weapon: 'long', ranks: [] }); }
+  constructor() { this.mode = 'boot'; this.time = 0; this.last = 0; this.paused = false; this.opts = store.get('options', { difficulty: 'normal', first: false, guides: true, sens: 1, volume: 0.8, music: true, blood: 'red', arena: ARENAS[0].id, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, quality: 'auto', hints: true }); this.save = store.get('save', { rung: 0, who: 'ren', weapon: 'long', ranks: [] }); }
   async boot(o = {}) {
     document.head.append(h('style', {}, css)); const load = document.querySelector('.load'); await loadFonts(); await tick();
     const cv = document.body.appendChild(h('canvas', { id: 'view' })), hc = document.body.appendChild(h('canvas', { id: 'hud' })), ui = document.body.appendChild(h('div', { id: 'ui' })); document.body.append(load);
     try { this.stage = new Stage(cv, { keep: o.keep, auto: o.auto ?? true, tier: o.tier ?? 0 }); } catch (e) { load.querySelector('p').textContent = 'This game needs WebGL 2. Please open it in a current version of Chrome, Edge or Firefox with graphics acceleration turned on.'; e.told = true; throw e; }
     cv.addEventListener('webglcontextlost', () => window.trouble?.('the graphics driver restarted. Press F5 to load the game again.'));
-    this.arena = new Arena(this.stage.scene, this.stage); await this.arena.ready; await tick(); this.sound = new Sound(); await this.sound.prepare(tick); this.fx = new Effects(this.stage.scene, this.arena); this.eye = new Eye(this.stage.camera); this.faces = portraits(this.stage); this.hud = new Hud(hc, this.faces); this.input = new Input(cv); this.screens = new Screens(ui, this.faces, this.sound); this.mid = new THREE.Vector3(0, 1, 0);
-    this.g = { stage: this.stage, arena: this.arena, fx: this.fx, sound: this.sound, eye: this.eye, hud: this.hud, match: null, calm: false }; this.arena.onThunder = () => this.sound.play('thunder', { v: 0.32, wait: 0.5 + Math.random() * 0.8, wet: 0 });
+    this.opts.arena = arenaById(this.opts.arena).id; this.arena = await openArena(this.opts.arena, this.stage.scene, this.stage); await tick(); this.sound = new Sound(); await this.sound.prepare(tick); this.fx = new Effects(this.stage.scene, this.arena); this.eye = new Eye(this.stage.camera); this.faces = portraits(this.stage); this.hud = new Hud(hc, this.faces); this.input = new Input(cv); this.screens = new Screens(ui, this.faces, this.sound); this.mid = new THREE.Vector3(0, 1, 0);
+    this.g = { stage: this.stage, arena: this.arena, fx: this.fx, sound: this.sound, eye: this.eye, hud: this.hud, match: null, calm: false }; this.moveIn();
     const size = () => { this.stage.resize(innerWidth, innerHeight); this.hud.resize(innerWidth, innerHeight); }; addEventListener('resize', size); size(); const wake = () => this.sound.start(); addEventListener('pointerdown', wake); addEventListener('keydown', wake); this.wire(); for (const k of Object.keys(this.opts)) this.apply(k, this.opts[k], true);
     this.title(); this.fx.warm(); this.frame(performance.now(), true); this.fx.clear(); load.style.opacity = 0; setTimeout(() => load.remove(), 600); if (!o.manual) { const loop = now => { requestAnimationFrame(loop); this.frame(now); }; requestAnimationFrame(loop); }
   }
@@ -29,10 +29,16 @@ export class App {
   }
   apply(k, v, quiet) {
     if (k === 'first') { this.eye.first = v; this.eye.cut = true; } if (k === 'guides') this.hud.guides = v; if (k === 'sens') this.input.sens = v; if (k === 'volume') { this.sound.vol.master = v; if (!this.sound.muted) this.sound.mute(false); } if (k === 'music') this.sound.setMusic(v); if (k === 'calm') this.g.calm = this.eye.calm = v;
-    if (k === 'blood') { this.fx.gore = v !== 'off'; this.fx.blood = v === 'ink' ? '#1c1430' : '#b3121f'; this.arena.floor.material.uniforms.uBlood.value.set(v === 'ink' ? '#1c1430' : '#a80f20'); } if (k === 'quality') { this.stage.auto = v === 'auto'; if (v !== 'auto') this.stage.setTier({ high: 0, mid: 3, low: 5 }[v]); } if (k === 'hints') this.hintLine();
+    if (k === 'blood') { this.fx.gore = v !== 'off'; this.fx.blood = v === 'ink' ? '#1c1430' : '#b3121f'; this.arena.floor.material.uniforms.uBlood.value.set(v === 'ink' ? '#1c1430' : '#a80f20'); } if (k === 'quality') { this.stage.auto = v === 'auto'; if (v !== 'auto') this.stage.setTier({ high: 0, mid: 3, low: 5 }[v]); } if (k === 'hints') this.hintLine(); if (k === 'arena' && v !== this.arena.id) this.travel(v);
     if (!quiet) store.set('options', this.opts);
   }
   hintLine() { this.hintEl?.remove(); this.hintEl = null; if (this.opts.hints && this.mode === 'fight' && !this.paused) this.hintEl = this.screens.hints(HINTS); }
+  // ---- the place: everything that has to know which arena it is in
+  moveIn() { const a = this.fx.arena = this.g.arena = this.arena; a.onThunder = () => this.sound.play('thunder', { v: 0.32, wait: 0.5 + Math.random() * 0.8, wet: 0 }); this.sound.place(a.settings); this.apply('blood', this.opts.blood, true); if (this.mode === 'pick') this.stage.sun(0.50, 0.62, -0.60); else this.stage.sun(); }
+  async travel(id) {                                          // the picture stands still for the half second it takes to build; the last choice wins
+    this.goal = id; if (this.moving) return; this.moving = true; const veil = this.screens.veil(true); await new Promise(r => setTimeout(r, 170));
+    try { while (this.arena.id !== this.goal) { const want = this.arena.want; this.arena = await openArena(this.goal, this.stage.scene, this.stage, this.arena); this.arena.want = want; this.fx.clear(); this.moveIn(); await tick(); } } finally { this.moving = false; veil.classList.add('off'); setTimeout(() => veil.remove(), 400); }
+  }
   toast(t) { this.toastEl?.remove(); this.toastEl = this.screens.add(h('div', { class: 'toast' }, t), 1300); }
   swap(m) { this.match?.dispose(); this.match = this.g.match = m; this.fx.clear(); this.hud.clear(); this.stage.fx.uSat.value = 1; this.eye.trauma = 0; this.sound.muffle(false, 0.05); }
   play(on) { this.input.enabled = on; this.input.release(); this.stage.r.domElement.style.cursor = on ? 'none' : ''; if (!on) this.input.unlock(); }
@@ -40,8 +46,9 @@ export class App {
   // ---- title: two computer fighters duel behind the menu
   title() {
     this.mode = 'title'; this.paused = false; this.play(false); this.hud.label = ''; this.stage.sun(); this.demo(); this.arena.want = 0.12; this.sound.mood(0); this.sound.bedLevel('crowd', 0.05);
-    this.screens.title({ ladder: () => { Object.assign(this.save, { rung: 0, ranks: [] }); this.choose(true); }, resume: () => this.choose(true), single: () => this.choose(false), lesson: () => this.teach(), help: () => this.screens.help(() => this.title2()), options: () => this.screens.options(this.opts, (k, v) => this.apply(k, v), () => this.title2()) }, this.save);
+    this.screens.title({ ladder: () => { Object.assign(this.save, { rung: 0, ranks: [] }); this.choose(true); }, resume: () => this.choose(true), single: () => this.choose(false), lesson: () => this.teach(), help: () => this.screens.help(() => this.title2()), options: () => this.screens.options(this.opts, (k, v) => this.apply(k, v), () => this.title2()), places: () => this.screens.places(this.opts.arena, id => this.place(id), () => this.title2()) }, this.save, arenaById(this.opts.arena).name);
   }
+  place(id) { this.opts.arena = id; this.apply('arena', id); }
   title2() { const m = this.match; this.match = null; this.keep = m; const d = this.demo; this.demo = () => { this.match = this.g.match = this.keep; }; this.title(); this.demo = d; }
   demo() {
     const sets = [['ren', 'herald'], ['sylwen', 'garrok'], ['borin', 'sylwen'], ['alden', 'ren'], ['garrok', 'herald']], [a, b] = sets[(this.demoN = (this.demoN ?? -1) + 1) % sets.length], A = q => ({ who: q, temper: { ren: 'elf', herald: 'herald', garrok: 'orc', borin: 'dwarf', sylwen: 'elf', alden: 'dwarf' }[q], tell: 1.25 });
@@ -52,7 +59,7 @@ export class App {
   // ---- choosing: both fighters stand in the arena and turn to the camera
   choose(ladder) {
     this.mode = 'pick'; this.play(false); const s = this.save, foe = ladder ? LADDER[s.rung].who : this.single?.foe || 'garrok'; const cfg = this.cfg = { ladder, me: s.who, meWeapon: s.weapon, foe, foeWeapon: ladder ? ROSTER[foe].weapon : this.single?.foeWeapon || ROSTER[foe].weapon, difficulty: this.opts.difficulty }; this.sound.mood(0); this.pose(cfg);
-    this.screens.pick(cfg, { ladder, rung: s.rung, change: (c, same) => { if (c.difficulty !== this.opts.difficulty) { this.opts.difficulty = c.difficulty; this.apply('difficulty', c.difficulty); } if (!same) this.pose(c); }, back: () => this.title(), start: () => { s.who = cfg.me; s.weapon = cfg.meWeapon; store.set('save', s); if (!ladder) this.single = { foe: cfg.foe, foeWeapon: cfg.foeWeapon }; this.input.lock(); this.start(cfg); } });
+    this.screens.pick(cfg, { ladder, rung: s.rung, arena: () => this.opts.arena, place: id => this.place(id), change: (c, same) => { if (c.difficulty !== this.opts.difficulty) { this.opts.difficulty = c.difficulty; this.apply('difficulty', c.difficulty); } if (!same) this.pose(c); }, back: () => this.title(), start: () => { if (this.moving) return; s.who = cfg.me; s.weapon = cfg.meWeapon; store.set('save', s); if (!ladder) this.single = { foe: cfg.foe, foeWeapon: cfg.foeWeapon }; this.input.lock(); this.start(cfg); } });
   }
   pose(c) {
     this.stage.sun(0.50, 0.62, -0.60); this.swap(new Match(this.g, { who: c.me, weapon: c.meWeapon }, { who: c.foe, weapon: c.foeWeapon }, { quiet: true, active: false })); const m = this.match, cam = new THREE.Vector3(0, 1.75, -5.2); m.f.forEach((f, i) => { f.x = i ? -1.04 : 1.04; f.z = 0; f.yaw = PI + (i ? -0.42 : 0.42) * -1; }); m.actors.forEach((a, i) => { a.eyesOn = cam; for (let k = 0; k < 40; k++) a.update(1 / 40, m.actors[1 - i]); });
@@ -104,7 +111,7 @@ export class App {
     const ms = first ? 16.7 : now - this.last; this.last = now; const real = clamp(ms / 1000, 0, 0.1); if (!document.hidden) this.stage.watch(ms); this.step(real);
   }
   step(real) {
-    this.dt = real; const m = this.match; this.input.anchor = this.hud.anchor; this.input.poll();
+    if (this.moving) return; this.dt = real; const m = this.match; this.input.anchor = this.hud.anchor; this.input.poll();
     if (!this.paused) {
       this.time += real; if (this.mode === 'fight' || this.mode === 'lesson') { this.input.drive(m.f[0]); } if (this.mode === 'intro') this.intro(real); if (this.mode === 'fight' && !m.duel.over) this.fought += m.dt || 0; if (this.mode === 'lesson') this.lesson.update(m.dt || 0);
       m.update(real); if (this.mode === 'fight' && m.winner !== undefined) this.ending(m); if (this.mode === 'over') this.over(real); if (this.mode === 'title' && m.winner !== undefined && m.t - m.endAt > 5.2) this.demo();

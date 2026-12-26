@@ -56,6 +56,8 @@ npm run build     # writes dist/duel-arena-3d.html
 - `src/char/cuts.js` holds the eight sword swings; `poses.js` the other moves; `rig.js` plants the feet and carries momentum from one move to the next.
 - `src/world/elements.js` holds the elemental sword trails. No fighter has one yet: set `element` on a fighter in `src/play/roster.js` once Scott has picked.
 - `moves/` is the move review page. `node tools/moves.mjs` builds it into `dist/moves/`; add `diag:0.5:1.3` to save pictures of one move. `node tools/soak.mjs` plays whole fights and reports broken frames.
+- `src/world/arenas/` holds the themed arenas (Moonwell Shrine, Dragon's Grave, Heavenreach, Rootheart, Crown of Frost, Field of a Thousand Swords; all names are placeholders). `venue.js` is the shared kit, `index.js` the list. Dawnline is still `src/world/arena.js`. Pick one in the title menu under Arena, or while choosing fighters.
+- `arenas/` is the arena chooser page. `node tools/arenas.mjs` builds it into `dist/arenas/`; add `moon` or `moon:wide` to save a picture.
 - `node tools/mocap.mjs <folder of Mixamo FBX files> <clip list>` turns recorded motion into data for our fighters, and the review page then shows it next to our own moves. The FBX files and `moves/mocap.json` stay out of the repository because this repository is public and the licence does not allow passing the animations on.
 - `tools/` sculpts the fighters (`npm run bake` writes `src/assets/`), cuts the fonts, builds the page and takes test pictures.
   Every model, picture and sound is made by code in this folder. Nothing was downloaded except three.js and three fonts.
