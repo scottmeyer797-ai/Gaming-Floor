@@ -28,7 +28,7 @@ export class Rig {
     this.thigh = Math.hypot(...[0, 1, 2].map(i => J.knee[i] - J.thigh[i])); this.shin = Math.hypot(...[0, 1, 2].map(i => J.ankle[i] - J.knee[i]));
     this.ka = (this.arm + this.fore) / 0.5012; this.kl = B.y.hip / 0.955; this.handOut = 0.075 * B.hand;
     this.shoulderY = B.y.shoulder; this.root = V(); this.rootQ = Q(); this.aimQ = Q(); this.yaw = 0; this.bob = 0; this.moved = V(); this.gait = { w: 0, run: 0, c: 0, s: 0, c2: 0, shuf: 0, ph: 0, lag: 0.5 };
-    this.sword = { pos: V(), dir: V(0, 1, 0), edge: V(0, 0, 1), q: Q() };
+    this.sword = { pos: V(), dir: V(0, 1, 0), edge: V(0, 0, 1), q: Q() }; this.off = { pos: V(), dir: V(0, 1, 0), edge: V(0, 0, 1), q: Q() };
     this.feet = [1, -1].map(s => ({ s, p: V(s * 0.1, 0, 0), yaw: 0, from: V(), to: V(), y0: 0, y1: 0, t: 1, dur: 0.2, lift: 0, high: 0.07, heel: 0, pitch: 0, mode: '' }));
     this.kneel = [0, 0]; this.last = V(); this.vel = V(); this.tumbleQ = Q();
     this.initSprings(m.chains); this.wind = V(0.5, 0, 0.15); this.time = Math.random() * 9; this.first = true;
@@ -101,8 +101,8 @@ export class Rig {
       q1.setFromEuler(e1.set(0, -sg * (fw + inn), sg * up, 'YXZ')); q2.copy(chestQ).multiply(q1); this.put(c, q2); return this.put(a, q2);
     };
     const wrist = V(), fwd = V(), handAxis = V();
-    const hold = (side, grip) => {                         // wrist position for a hand closed round the hilt
-      const sh = this.pos[b('arm' + side)]; fwd.subVectors(grip, sh); fwd.addScaledVector(s.dir, -fwd.dot(s.dir)).normalize();
+    const hold = (side, grip, dir = s.dir) => {                         // wrist position for a hand closed round the hilt
+      const sh = this.pos[b('arm' + side)]; fwd.subVectors(grip, sh); fwd.addScaledVector(dir, -fwd.dot(dir)).normalize();
       return wrist.copy(grip).addScaledVector(fwd, -this.handOut);
     };
     const limb = (side, goal, pole, handDir, axis) => {
@@ -125,9 +125,13 @@ export class Rig {
       if (d > max) { t3.subVectors(sh, wrist).multiplyScalar((d - max) / d); s.pos.add(t3); wrist.add(t3); }
       limb('R', wrist.clone(), pole('R', P.poleR), fwd.clone(), s.dir);
     } else { local(P.r, free); place('R', free); limb('R', free.clone(), pole('R', P.poleR), null, null); }
-    const gap = 0.105 * Math.min(1.15, ka) * (P.two > 0.5 ? 1 : 0);
-    if (P.two > 0.02) {
-      const lg = V().copy(s.pos).addScaledVector(s.dir, -0.105 * Math.min(1.15, ka)); place('L', lg); hold('L', lg); const goal = wrist.clone(), hd = fwd.clone();
+    const O = this.off;
+    if (P.holdL > 0.5) {                                     // something of its own in the left hand: a bow, a shield, a second knife
+      local(P.l, O.pos); this.dirW(P.lb, O.dir).normalize(); this.dirW(P.le, O.edge); O.edge.addScaledVector(O.dir, -O.edge.dot(O.dir)).normalize(); place('L', O.pos); hold('L', O.pos, O.dir);
+      const sh = this.pos[b('armL')], max = (this.arm + this.fore) * 0.985, d = wrist.distanceTo(sh); if (d > max) { t3.subVectors(sh, wrist).multiplyScalar((d - max) / d); O.pos.add(t3); wrist.add(t3); }
+      limb('L', wrist.clone(), pole('L', P.poleL), fwd.clone(), O.dir); O.q.setFromRotationMatrix(m4.makeBasis(t1.crossVectors(O.dir, O.edge), O.dir, O.edge));
+    } else if (P.two > 0.02) {
+      const lg = V().copy(s.pos).addScaledVector(s.dir, -(P.gap || 0.105) * Math.min(1.15, ka)); place('L', lg); hold('L', lg); const goal = wrist.clone(), hd = fwd.clone();
       if (P.two < 0.98) { local(P.l, free); goal.lerp(free, 1 - P.two); }
       limb('L', goal, pole('L', P.poleL), hd, P.two > 0.5 ? s.dir : null);
     } else { local(P.l, free); place('L', free); limb('L', free.clone(), pole('L', P.poleL), null, null); }
@@ -218,7 +222,7 @@ export class Rig {
       let low = 9; for (const [n, r, up] of [['head', 0.12, 0.11], ['chest', 0.15, 0.08], ['spine', 0.13, 0], ['shinL', 0.06, 0], ['shinR', 0.06, 0], ['footL', 0.08, 0], ['footR', 0.08, 0]]) { const i = this.b(n); low = Math.min(low, t1.set(0, up * this.kl, 0).applyQuaternion(this.rot[i]).y + this.pos[i].y - r * this.kl); } low = Math.min(low, this.pos[0].y - 0.15 * this.kl);
       for (let i = 0; i < 21; i++) this.pos[i].y -= low * P.hug; drop -= low * P.hug;
     }
-    const s = this.sword; s.pos.sub(c).applyQuaternion(q).add(c); s.pos.y += drop; s.q.premultiply(q); s.dir.applyQuaternion(q); s.edge.applyQuaternion(q);
+    for (const s of [this.sword, this.off]) { s.pos.sub(c).applyQuaternion(q).add(c); s.pos.y += drop; s.q.premultiply(q); s.dir.applyQuaternion(q); s.edge.applyQuaternion(q); }
   }
 
   // ---- hair, scarf, coat: each bone chases its resting direction with a little delay

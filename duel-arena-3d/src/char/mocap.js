@@ -16,7 +16,7 @@ export function rest(rig, bones, dir) {
 export class Mocap {
   constructor(data) { this.bones = data.bones; this.clips = data.clips; }
   has(id) { return !!this.clips[id]; }
-  // t: seconds into the clip. o: { x, z, yaw, stay }; stay keeps the fighter over its spot
+  // t: seconds into the clip. o: { x, z, yaw, stay, apart }; apart: each hand holds its own thing; stay keeps the fighter over its spot
   pose(rig, id, t, dt, o) {
     const c = this.clips[id], f = clamp(t * c.fps, 0, c.n - 1.001), i = f | 0, k = f - i, N = this.bones.length, b = rig.b, A = (c.A ||= new Map()).get(rig) || c.A.set(rig, rest(rig, this.bones, c.dir)).get(rig), q = Q(), r = Q(), kl = rig.bind[0].y, yaw = Q().setFromAxisAngle(V(0, 1, 0), o.yaw - (c.turn || 0));
     const read = (a, j, w, out) => out.set(...[0, 1, 2].map(m => a[(i * w + j) * 3 + m] * (1 - k) + a[((i + 1) * w + j) * 3 + m] * k)), base = V(c.pos[0], 0, c.pos[2]); if (o.stay) { read(c.pos, 0, 1, base); base.y = 0; }
@@ -34,12 +34,14 @@ export class Mocap {
     // the sword sits in the right hand, and the left hand closes on the hilt when the recorded hands are together
     const S = rig.sword, h = b('handR'); S.dir.set(0, 0, 1).applyQuaternion(R.handR); S.edge.set(...c.dir.handR).applyQuaternion(R.handR); S.pos.copy(rig.pos[h]).addScaledVector(S.edge, rig.handOut);
     const gl = read(c.ank, 2, 4, V()), gr = read(c.ank, 3, 4, V()), two = 1 - THREE.MathUtils.smoothstep(gl.distanceTo(gr), 0.22, 0.36);
-    if (two > 0.01) {
+    if (two > 0.01 && !o.apart) {
       const a = b('armL'), fo = b('foreL'), ha = b('handL'), J = rig.J, D = V(...J.dir), F = V(...J.fdir), hinge = V().crossVectors(D, Z).normalize(), old = V().copy(rig.pos[ha]), el = V(), en = V();
       const grip = V().copy(S.pos).addScaledVector(S.dir, -0.105 * Math.min(1.15, rig.ka)), out = V(...c.dir.handL).applyQuaternion(R.handL); out.addScaledVector(S.dir, -out.dot(S.dir)).normalize(); const goal = grip.addScaledVector(out, -rig.handOut).lerp(old, 1 - two), pole = V().subVectors(rig.pos[fo], rig.pos[a]).sub(V().subVectors(old, rig.pos[a]).multiplyScalar(0.5));
       bend(rig.pos[a], goal, rig.arm, rig.fore, pole, el, en); const d1 = V().subVectors(el, rig.pos[a]).normalize(), d2 = V().subVectors(en, el).normalize(), ax = V().crossVectors(d1, d2); if (ax.lengthSq() < 1e-4) ax.crossVectors(d1, pole).negate(); ax.normalize();
       carry(D, hinge, d1, ax, rig.rot[a]); rig.put(fo, carry(F, hinge, d2, ax, Q())); const hq = carry(Z, F, S.dir, out, Q()); rig.put(ha, Q().copy(R.handL).multiply(A.handL).slerp(hq, two));
     }
-    S.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(S.dir, S.edge), S.dir, S.edge)); rig.springs(dt); rig.write();
+    S.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(S.dir, S.edge), S.dir, S.edge)); 
+    const O = rig.off, hl = b('handL'); O.dir.set(0, 0, 1).applyQuaternion(R.handL); O.edge.set(...c.dir.handL).applyQuaternion(R.handL); O.pos.copy(rig.pos[hl]).addScaledVector(O.edge, rig.handOut); O.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(O.dir, O.edge), O.dir, O.edge));
+    rig.springs(dt); rig.write();
   }
 }

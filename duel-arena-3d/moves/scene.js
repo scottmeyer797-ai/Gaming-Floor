@@ -26,7 +26,7 @@ const SCENES = {
 const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), silent = new Proxy({}, { get: () => () => 0 }), WEAPON = { ren: 'long', sylwen: 'thin', borin: 'great', garrok: 'great' }, GAP = 6, INSIDE = 8.2;
 
 // One version of the move, in its own window, with its own fight and its own camera. All windows share the arena and start together.
-class Booth {
+export class Booth {
   constructor(v, kind) { this.v = v; this.kind = kind; this.group = new THREE.Group(); v.stage.scene.add(this.group); this.fx = new Effects(this.group, v.arena); this.fx.gore = false; this.at = new THREE.Vector3(0, 1, 0); }
   begin(id, who) {
     const v = this.v, base = SCENES[id], anime = this.kind === 'anime', S = this.S = anime ? { ...base, ...FAR[id] } : base, rec = this.kind === 'mixamo'; this.id = id; this.end(); this.fx.clear();
@@ -72,8 +72,8 @@ export class Viewer {
   recorded(data) { this.mocap = new Mocap(data); }
   // show: 'ours', 'mixamo' (recorded), 'anime' (src/char/anime.js) or 'both' (every version there is, each in its own window)
   compare(show) { this.show = show; if (this.S) this.play(this.id, true); }
-  versions(id) { const all = ['ours', this.mocap?.has(id) && 'mixamo', !id.startsWith('trail-') && 'anime'].filter(Boolean); return this.show === 'both' ? all : all.includes(this.show) ? [this.show] : ['ours']; }
-  play(id, keep) { this.id = id; this.S = SCENES[id]; if (!keep) this.spin = { az: 0, up: 0, zoom: 1 }; const want = this.versions(id); if (want.join() !== this.booths.map(b => b.kind).join()) { this.booths.forEach(b => b.leave()); this.booths = want.map(k => new Booth(this, k)); this.layout(); } this.again(); }
+  versions(id) { const all = ['ours', this.mocap?.has(id) && 'mixamo', !(this.scenes ? this.scenes[id].single : id.startsWith('trail-')) && 'anime'].filter(Boolean); return this.show === 'both' ? all : all.includes(this.show) ? [this.show] : ['ours']; }
+  play(id, keep) { this.id = id; this.S = (this.scenes || SCENES)[id]; if (!keep) this.spin = { az: 0, up: 0, zoom: 1 }; const want = this.versions(id); if (want.join() !== this.booths.map(b => b.kind).join()) { this.booths.forEach(b => b.leave()); this.booths = want.map(k => new (this.Booth || Booth)(this, k)); this.layout(); } this.again(); }
   cast(who) { this.who = who; this.again(); }
   again() { if (this.S) this.booths.forEach(b => b.begin(this.id, this.who)); }
   // windows stand next to each other on a wide screen and on top of each other on a narrow one
@@ -94,3 +94,4 @@ export class Viewer {
   }
 }
 window.MoveViewer = Viewer;
+export { Mocap, ROSTER };

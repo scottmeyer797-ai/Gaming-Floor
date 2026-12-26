@@ -6,3 +6,5 @@ moves/mocap-src/
 moves/mocap.json
 dist/full/
 moves/live.json
+dist/arms/
+moves/arms.json

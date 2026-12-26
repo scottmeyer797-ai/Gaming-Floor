@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { world, FOG_GLSL } from '../engine/toon.js'; import { ELEMENT, RIBBON, shed, smoulder, burst } from './elements.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), hue = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-export const KIND = { spark: 0, star: 1, flare: 2, mote: 3, ring: 4, puff: 5, drop: 6, splash: 7, shard: 8, slash: 9 };
-const GLOW = new Set([0, 1, 2, 3, 4, 9]);
+export const KIND = { spark: 0, star: 1, flare: 2, mote: 3, ring: 4, puff: 5, drop: 6, splash: 7, shard: 8, slash: 9, orb: 10, rune: 11, ward: 12 };
+const GLOW = new Set([0, 1, 2, 3, 4, 9, 10, 11, 12]);
 
 const vert = /* glsl */`
 attribute vec4 aPos, aVel, aLook; attribute vec4 aCol; varying vec2 q; flat varying float vKind; varying float vAge, vSeed; varying vec3 vC, vW; varying float vSun;
@@ -12,14 +12,15 @@ void main(){                                                 // aPos: xyz size, 
   q = position.xy * 2.; vKind = aLook.x; vAge = aLook.y; vSeed = aLook.w; vC = aCol.rgb;
   vec3 c = aPos.xyz, r = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), u = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), w; float s = aPos.w;
   if (vKind > 3.5 && vKind < 4.5) w = c + vec3(position.x, 0., position.y) * 2. * s;                                            // ring lies on the ground
+  else if (vKind > 10.5) { vec3 z = normalize(aVel.xyz), x = normalize(cross(abs(z.y) > .9 ? vec3(0., 0., 1.) : vec3(0., 1., 0.), z)), y = cross(z, x); w = c + (x * position.x + y * position.y) * 2. * s; }   // a magic circle or ward faces along its (very small) velocity
   else if (vKind < .5 || (vKind > 5.5 && vKind < 6.5)) {                                                                       // stretched along its flight
     vec3 v = aVel.xyz, e = normalize(cameraPosition - c); float l = length(v); vec3 d = l > .001 ? v / l : u; vec3 x = normalize(cross(d, e)); w = c + x * position.x * s + d * position.y * (s + aVel.w * l);
-  } else { float a = aLook.z, cs = cos(a), sn = sin(a); vec2 p = mat2(cs, sn, -sn, cs) * (position.xy * vec2(1., vKind > 8.5 ? aVel.w : 1.)); w = c + (r * p.x + u * p.y) * s; }
+  } else { float a = aLook.z, cs = cos(a), sn = sin(a); vec2 p = mat2(cs, sn, -sn, cs) * (position.xy * vec2(1., vKind > 8.5 && vKind < 9.5 ? aVel.w : 1.)); w = c + (r * p.x + u * p.y) * s; }
   vSun = dot(r, uSun) * .5; vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`;
 const NOISE = `float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }`;
 const glowFrag = /* glsl */`
-varying vec2 q; flat varying float vKind; varying float vAge, vSeed; varying vec3 vC, vW; ${NOISE}
+varying vec2 q; flat varying float vKind; varying float vAge, vSeed; varying vec3 vC, vW; uniform float uTime; ${NOISE}
 void main(){
   float r = length(q), a = atan(q.y, q.x), t = vAge; vec3 c = vC; float g = .9;
   if (vKind < .5) { if (abs(q.x) > (1. - abs(q.y)) * (1. - t * .5)) discard; c = mix(vec3(1.), vC, smoothstep(.0, .5, t + abs(q.x) * .3)); }
@@ -31,6 +32,13 @@ void main(){
   else if (vKind < 3.5) { if (r > 1. - t * .8) discard; }
   else if (vKind < 4.5) {                                    // ground shockwave
     float R = .10 + .82 * (1. - pow(1. - t, 2.6)), w = .026 * (1. - t) * (.35 + 1.1 * n(vec2(cos(a), sin(a)) * 3.5 + vSeed * 20.)), d = abs(r - R), d2 = abs(r - R * .80); if (d > w && d2 > w * .35) discard; g = .10 * (1. - t); }
+  else if (vKind > 11.5) {                                   // magic shield: a disc of six-sided cells, bright at the rim
+    if (r > 1.) discard; vec2 p = q * 5.5, s = vec2(1., 1.7320508), A = mod(p, s) - s * .5, B = mod(p - s * .5, s) - s * .5, G = dot(A, A) < dot(B, B) ? A : B, id = p - G; G = abs(G); float d = max(dot(G, s * .5), G.x), wave = .5 + .5 * sin(length(id) * 1.7 - uTime * 7.); if (d < .455 - .05 * wave && r < .93 && h(floor(id * 3.) + floor(uTime * 5.)) < .90) discard; c = r > .93 ? mix(vC, vec3(1.), .6) : mix(vC, vec3(1.), wave * .4); if (n(q * 5. + vSeed * 9.) < t * 1.4 - .4) discard; g = .20; }
+  else if (vKind > 10.5) {                                   // magic circle: rings, a star and marks that turn against each other
+    if (r > 1.) discard; float T = uTime * .9, line = 9., W = .022 + fwidth(r) * .6; line = min(line, abs(r - .96)); line = min(line, abs(r - .74)); line = min(line, abs(r - .30) + .004); for (int i = 0; i < 6; i++) { float b = float(i) * 1.0471976 + T * .6; line = min(line, r < .74 ? abs(dot(q, vec2(cos(b), sin(b))) - .37) : 9.); }
+    float k = fract((a + T) / 6.2831853 * 18.), m = h(vec2(floor((a + T) / 6.2831853 * 18.), 4.)); if (r > .80 && r < .91 && k > .25 && k < .30 + .5 * m && fract(r * 26. * (1. + m)) > .35) line = 0.; if (line > W || (a / 6.2831853 + .5) > t * 6.) discard; c = line < W * .45 ? mix(vC, vec3(1.), .75) : vC; g = .16; }
+  else if (vKind > 9.5) {                                    // ball of magic: flat bands with a boiling edge
+    float w = n(q * 2.6 + vec2(vSeed * 40., -uTime * 9.)) * .6 + n(q * 5.5 + vec2(uTime * 7., vSeed * 9.)) * .4, R = .62 + .36 * w; if (r > R) discard; float x = r / R; c = x < .42 ? vec3(1.) : x < .66 ? mix(vC, vec3(1.), .55) : x < .88 ? vC : vC * vec3(.62, .5, .7); g = .22; }
   else {                                                     // cut across the screen: a long thin eye shape
     float w = (1. - q.x * q.x) * (1. - smoothstep(.35, 1., t)) ; if (abs(q.y) > w || q.x > mix(-1., 1.6, smoothstep(0., .35, t))) discard; c = abs(q.y) < w * .5 ? vec3(1.) : vC; g = .30; }
   gl_FragColor = vec4(c, g);
@@ -58,7 +66,7 @@ class Pool {                                                 // one draw call fo
   update(dt, land) {
     let n = 0; const { aPos: P, aVel: S, aLook: L, aCol: C } = this.a;
     for (const p of this.list) {
-      p.age += dt; if (p.age >= p.life) continue; const x = p.x, v = p.v;
+      if (p.once && p.once++ > 1) continue; p.age += dt; if (p.age >= p.life) continue; const x = p.x, v = p.v;
       if (p.g) v.y -= p.g * dt; if (p.drag) v.multiplyScalar(Math.exp(-p.drag * dt)); x.addScaledVector(v, dt); p.rot += (p.spin || 0) * dt; p.size += (p.grow || 0) * dt;
       if (p.g && x.y < 0.02) { if (p.kind === KIND.drop) { land(p); continue; } x.y = 0.02; v.y *= -0.35; v.x *= 0.6; v.z *= 0.6; if (p.kind === KIND.shard && Math.abs(v.y) < 0.4) { p.spin = 0; p.g = 0; v.set(0, 0, 0); } }
       const i = n * 4; P.array[i] = x.x; P.array[i + 1] = x.y; P.array[i + 2] = x.z; P.array[i + 3] = p.size; S.array[i] = v.x; S.array[i + 1] = v.y; S.array[i + 2] = v.z; S.array[i + 3] = p.stretch || 0; L.array[i] = p.kind; L.array[i + 1] = Math.max(0, p.age / p.life); L.array[i + 2] = p.rot; L.array[i + 3] = p.seed; C.array[i] = p.c[0]; C.array[i + 1] = p.c[1]; C.array[i + 2] = p.c[2]; this.list[n++] = p;
