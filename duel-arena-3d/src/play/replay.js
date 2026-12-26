@@ -87,9 +87,14 @@ export class Replay {
     if (name === 'free') { const f = this.free; at(this.pos, this.mid, f.a, f.d, f.h); this.look.copy(this.mid).setY(1.05); eye.cam.fov = 42; }
     else { const P = V(), L = V(), fov = CAM[name]({ t: this.t - t0, p, q, mid: this.mid, side: this.side, gap: this.gap, far: clamp(1.55 / aspect, 1, 1.9) }, P, L); const k = fresh ? 1 : 1 - Math.exp(-8 * real); this.pos.lerp(P, k); this.look.lerp(L, k); eye.cam.fov = fov; this.free.a = Math.atan2(this.pos.x - this.mid.x, this.pos.z - this.mid.z); }
     const c = eye.cam; c.position.copy(this.pos); c.up.set(0, 1, 0); c.lookAt(this.look); c.near = 0.08; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    if (name !== 'free' && name !== 'close') {                  // both fighters stay in the picture: aim between them and open the lens as far as needed
+      let lo = 9, hi = -9, back = false; for (const x of [p, q]) { const v = V().set(x.x, 1.05, x.z).applyMatrix4(c.matrixWorldInverse); if (v.z > -0.4) back = true; else { const k = v.x / -v.z; lo = Math.min(lo, k); hi = Math.max(hi, k); } }
+      if (!back) { const T = Math.tan(c.fov * Math.PI / 360), room = T * aspect, turn = Math.atan((lo + hi) / 2) * clamp(((hi - lo) / 2 + Math.abs(lo + hi) / 2) / room * 2 - 1, 0, 1), half = (hi - lo) / 2 + 0.45 / this.pos.distanceTo(this.mid); this.turn = fresh0(this, key) ? turn : (this.turn || 0) + (turn - (this.turn || 0)) * (1 - Math.exp(-7 * real)); c.rotateY(-this.turn); if (half > room) c.fov = Math.min(74, 2 * Math.atan(half / aspect) * 180 / Math.PI); c.updateProjectionMatrix(); c.updateMatrixWorld(); }
+    }
   }
   grade(S, calm) { const x = S.fx, f = this.now; x.uImpact.value = calm ? 0 : f.impact; if (f.flash) x.uFlash.value.set(...f.flash); else x.uFlash.value.w = 0; x.uSpeed.value = x.uZoom.value = 0; x.uSat.value = 1; x.uVignette.value = 0.26; x.uVigCol.value.setRGB(0.10, 0.03, 0.10); x.uTint.value.w = 0; }
 }
+const fresh0 = (s, key) => { const f = s.turnOf !== key; s.turnOf = key; return f; };
 function lower(F, t) { let lo = 0, hi = F.length - 1; while (lo < hi) { const k = (lo + hi + 1) >> 1; if (F[k].t <= t) lo = k; else hi = k - 1; } return lo; }
 
 // ---- video: the picture and the words are laid over each other on one canvas, which the browser films together with the game's sound

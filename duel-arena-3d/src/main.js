@@ -22,7 +22,7 @@ export class App {
   }
   size() {
     if (this.mode !== 'replay') { this.stage.resize(innerWidth, innerHeight); this.hud.resize(innerWidth, innerHeight); return; }
-    const S = this.shape, W = innerWidth, H = innerHeight, [w, h] = S === 'tall' ? [1080, 1920] : S === 'wide' ? [1920, 1080] : [W, H], k = Math.min(W / w, H / h); this.stage.resize(w, h); this.hud.resize(w, h); for (const c of [this.stage.r.domElement, this.hud.cv]) Object.assign(c.style, { width: w * k + 'px', height: h * k + 'px', left: (W - w * k) / 2 + 'px', top: (H - h * k) / 2 + 'px' });
+    const S = this.shape, W = innerWidth, D = S === 'tall' || S === 'wide' ? document.querySelector('.desk') : null, H = innerHeight - (this.bare || !D ? 0 : D.offsetHeight), [w, h] = S === 'tall' ? [1080, 1920] : S === 'wide' ? [1920, 1080] : [W, H], k = Math.min(W / w, H / h); this.stage.resize(w, h); this.hud.resize(w, h); for (const c of [this.stage.r.domElement, this.hud.cv]) Object.assign(c.style, { width: w * k + 'px', height: h * k + 'px', left: (W - w * k) / 2 + 'px', top: (H - h * k) / 2 + 'px' });
   }
   wire() {
     const I = this.input, me = () => this.match?.f[0], live = () => (this.mode === 'fight' || this.mode === 'lesson') && !this.paused && !this.match.duel.over; for (const k of ['strike', 'dodge', 'kick', 'disarm']) I.on(k, () => { if (live()) { if (!this.auto || this.mode === 'lesson') me().press(k); } else if (this.mode === 'intro') this.skipIntro(); });
@@ -45,7 +45,7 @@ export class App {
   }
   toast(t) { this.toastEl?.remove(); this.toastEl = this.screens.add(h('div', { class: 'toast' }, t), 1300); }
   // everything written on the screen on or off, for recording
-  clean(on) { this.bare = on; document.body.classList.toggle('bare', on); this.hud.clean = on; this.hud.wipe(); if (on) { this.hintEl?.remove(); this.hintEl = null; } else this.hintLine(); }
+  clean(on) { this.bare = on; document.body.classList.toggle('bare', on); this.hud.clean = on; this.hud.wipe(); if (on) { this.hintEl?.remove(); this.hintEl = null; } else this.hintLine(); if (this.mode === 'replay') this.size(); }
   // the same two fighters again, straight away
   rematch() { const c = { ...this.cfg, ladder: this.cfg.ladder && !this.climbed }; if (this.mode === 'replay') this.closeReplay(true); this.paused = false; this.sound.muffle(false); this.input.lock(); this.start(c); this.t = 3.2; this.cards = 3; }
   swap(m) { this.rec.off(); this.match?.dispose(); this.match = this.g.match = m; this.fx.clear(); this.hud.clear(); this.stage.fx.uSat.value = 1; this.eye.trauma = 0; this.sound.muffle(false, 0.05); }
