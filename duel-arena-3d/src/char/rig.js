@@ -83,6 +83,7 @@ export class Rig {
     q2.copy(chestQ).slerp(headQ, 0.5); this.put(b('neck'), q2); this.put(b('head'), headQ);
     this.legs(P, ankles, hipQ);
     if (Math.abs(P.tumble) > 1e-3 || Math.abs(P.lay) > 1e-3) this.turnOver(P);
+    this.layer?.(P, dt);                                  // recorded motion laid over the pose (live.js)
     this.springs(dt);
     this.write();
   }

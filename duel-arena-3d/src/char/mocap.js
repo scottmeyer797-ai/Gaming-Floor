@@ -4,21 +4,21 @@ import * as THREE from 'three';
 import { carry, bend } from './rig.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), X = V(1, 0, 0), Z = V(0, 0, 1), clamp = THREE.MathUtils.clamp;
 
+// turn that takes each of our resting bones onto the recording's resting bone. dir: which way those point
+export function rest(rig, bones, dir) {
+  const A = {}; for (const n of bones) A[n] = Q();
+  for (const s of ['L', 'R']) {
+    const g = s === 'L' ? 1 : -1, J = rig.J, D = V(J.dir[0] * g, J.dir[1], J.dir[2]), F = V(J.fdir[0] * g, J.fdir[1], J.fdir[2]), hinge = V().crossVectors(D, Z).normalize(), at = n => V(...dir[n]), leg = (a, b) => V().subVectors(rig.bind[rig.b(b + s)], rig.bind[rig.b(a + s)]).normalize();
+    carry(D, hinge, at('arm' + s), V().crossVectors(at('arm' + s), Z), A['arm' + s]); carry(F, hinge, at('fore' + s), V().crossVectors(at('fore' + s), Z), A['fore' + s]); carry(Z, F, Z, at('hand' + s), A['hand' + s]);
+    carry(leg('thigh', 'shin'), X, at('thigh' + s), X, A['thigh' + s]); carry(leg('shin', 'foot'), X, at('shin' + s), X, A['shin' + s]);
+  } return A;
+}
 export class Mocap {
   constructor(data) { this.bones = data.bones; this.clips = data.clips; }
   has(id) { return !!this.clips[id]; }
-  // turn that takes our resting bone onto the recording's resting bone
-  align(rig, c) {
-    const A = {}; for (const n of this.bones) A[n] = Q();
-    for (const s of ['L', 'R']) {
-      const g = s === 'L' ? 1 : -1, J = rig.J, D = V(J.dir[0] * g, J.dir[1], J.dir[2]), F = V(J.fdir[0] * g, J.fdir[1], J.fdir[2]), hinge = V().crossVectors(D, Z).normalize(), at = n => V(...c.dir[n]), leg = (a, b) => V().subVectors(rig.bind[rig.b(b + s)], rig.bind[rig.b(a + s)]).normalize();
-      carry(D, hinge, at('arm' + s), V().crossVectors(at('arm' + s), Z), A['arm' + s]); carry(F, hinge, at('fore' + s), V().crossVectors(at('fore' + s), Z), A['fore' + s]); carry(Z, F, Z, at('hand' + s), A['hand' + s]);
-      carry(leg('thigh', 'shin'), X, at('thigh' + s), X, A['thigh' + s]); carry(leg('shin', 'foot'), X, at('shin' + s), X, A['shin' + s]);
-    } return A;
-  }
   // t: seconds into the clip. o: { x, z, yaw, stay }; stay keeps the fighter over its spot
   pose(rig, id, t, dt, o) {
-    const c = this.clips[id], f = clamp(t * c.fps, 0, c.n - 1.001), i = f | 0, k = f - i, N = this.bones.length, b = rig.b, A = (c.A ||= new Map()).get(rig) || c.A.set(rig, this.align(rig, c)).get(rig), q = Q(), r = Q(), kl = rig.bind[0].y, yaw = Q().setFromAxisAngle(V(0, 1, 0), o.yaw - (c.turn || 0));
+    const c = this.clips[id], f = clamp(t * c.fps, 0, c.n - 1.001), i = f | 0, k = f - i, N = this.bones.length, b = rig.b, A = (c.A ||= new Map()).get(rig) || c.A.set(rig, rest(rig, this.bones, c.dir)).get(rig), q = Q(), r = Q(), kl = rig.bind[0].y, yaw = Q().setFromAxisAngle(V(0, 1, 0), o.yaw - (c.turn || 0));
     const read = (a, j, w, out) => out.set(...[0, 1, 2].map(m => a[(i * w + j) * 3 + m] * (1 - k) + a[((i + 1) * w + j) * 3 + m] * k)), base = V(c.pos[0], 0, c.pos[2]); if (o.stay) { read(c.pos, 0, 1, base); base.y = 0; }
     const at = v => v.sub(base).multiplyScalar(kl).applyQuaternion(yaw).add(rig.root);
     rig.time += dt; rig.root.set(o.x, 0, o.z); rig.rootQ.setFromAxisAngle(V(0, 1, 0), o.yaw); rig.aimQ.copy(rig.rootQ); rig.yaw = o.yaw;

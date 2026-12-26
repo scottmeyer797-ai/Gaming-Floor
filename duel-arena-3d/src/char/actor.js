@@ -1,6 +1,6 @@
 // One fighter on screen: reads the fight's state, picks the pose, smooths between moves, drives the face and the sword.
 import * as THREE from 'three';
-import { Model } from './model.js'; import { Rig } from './rig.js'; import { Sword } from './weapons.js'; import * as M from './poses.js'; import { strike } from './cuts.js'; import * as Anime from './anime.js'; import { Echo } from './echo.js';
+import { Model } from './model.js'; import { Rig } from './rig.js'; import { Sword } from './weapons.js'; import * as M from './poses.js'; import { strike } from './cuts.js'; import * as Anime from './anime.js'; import { Echo } from './echo.js'; import { Live, motion } from './live.js';
 const KEYS = ['hip', 'hipR', 'chestR', 'headR', 'g', 'l', 'r', 'poleL', 'poleR', 'fl', 'fr', 'look', 'two', 'tumble', 'lay', 'sink'];
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 const flat = P => { const o = []; for (const k of KEYS) Array.isArray(P[k]) ? o.push(...P[k]) : o.push(P[k]); return o; };
@@ -15,6 +15,7 @@ export class Actor {
     this.f = fighter; this.model = new Model(asset, o); this.rig = new Rig(this.model); this.sword = new Sword(fighter.weapon, fighter.weaponId, asset.meta.name);
     scene.add(this.model.group, this.sword.group); this.scene = scene; this.time = Math.random() * 5; this.jolt = 0; this.joltV = 0; this.off = null; this.offB = new THREE.Vector3(); this.offBV = new THREE.Vector3(); this.mode = ''; this.blinkAt = 2; this.ready = 1; this.ground = null; this.expr = 'calm';
     this.head = new THREE.Vector3(); this.style = fighter.style;
+    if (o.live && motion()) { this.live = new Live(this); this.rig.layer = (P, dt) => this.live.apply(P, dt); }
   }
   // afterimages of the anime style; tint: the colour they are made of
   trailBehind(dt, tint) { const f = this.f, a = f.act, fast = a.name === 'strike' ? !a.landed ? a.wind - a.t < 0.11 && Math.hypot(f.vx, f.vz) > 5 : !!a.through : a.name === 'dodge' && a.t < a.dur * 0.55; if (!this.echo && !fast) return; (this.echo ||= new Echo(this, this.scene, tint)).update(dt, fast); }
@@ -42,7 +43,7 @@ export class Actor {
   update(dt, foe) {
     const f = this.f, a = f.act; this.time += dt; if (dt > 0) this.jolt *= Math.exp(-11 * dt);
     const mode = a.name === 'idle' || a.name === 'recoil' ? (f.guard.on ? 'guard-' + f.guard.spot : f.armed ? f.winT !== undefined ? 'win' : f.running ? 'run' : 'idle' : 'fists') : a;
-    if (this.style === 'anime') { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); Anime.heading(f, [f.vx * c - f.vz * s, f.vx * s + f.vz * c], dt, this.mem ||= {}); }
+    if (this.style === 'anime' && !this.live) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); Anime.heading(f, [f.vx * c - f.vz * s, f.vx * s + f.vz * c], dt, this.mem ||= {}); }
     const P = this.choose(foe); if (a.name !== 'idle' && a.name !== 'recoil' && a.name !== 'feint') P.loco = 0;
     // moves flow into each other: whatever the body was doing, position and speed, is carried over and dies away like a damped spring
     const now = flat(P), B = blade(P, new THREE.Quaternion());
@@ -63,6 +64,7 @@ export class Actor {
     this.weight(P, dt);
     if (this.jolt > 0.01) { const j = this.jolt, w = Math.sin(this.time * 55) * 0.012 * j; P.g[2] -= 0.09 * j; P.g[1] += w; P.chestR[1] -= 0.10 * j; P.hip[2] -= 0.06 * j; P.hip[1] -= 0.03 * j; P.b[2] -= 0.22 * j; }
     if (this.eyesOn) v2.copy(this.eyesOn); else foe && foe.rig.spot('head', v2);
+    if (this.live) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); this.live.plan(P, [f.vx * c - f.vz * s, f.vx * s + f.vz * c], dt); }
     this.rig.solve(P, f.x, f.z, f.yaw, dt, foe || this.eyesOn ? v2 : null); this.pose = P;
     this.face(dt); this.placeSword(P, dt); this.head.copy(this.model.u.uHeadPos.value);
     this.model.show('plate', f.armor.heart > 0);
