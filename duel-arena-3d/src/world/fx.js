@@ -79,7 +79,8 @@ class Trail {                                                // ribbon between t
   update(dt, life = 0.17) {
     for (const p of this.pts) p.t += dt; while (this.pts.length && this.pts.at(-1).t > life) this.pts.pop(); const P = this.pts, m = P.length; if (m < 2) { this.mesh.visible = false; if (!m) return; return; }
     const cr = (p0, p1, p2, p3, t, k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t); let n = 0;
-    for (let i = 0; i < m - 1; i++) for (let s = 0; s < SUB + (i === m - 2 ? 1 : 0); s++) { const t = s / SUB, q = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(m - 1, i + 2)]], age = Math.min(1, (P[i].t + (P[i + 1].t - P[i].t) * t) / life); let j = 0; for (const e of ['a', 'b']) { for (const k of ['x', 'y', 'z']) this.pos.array[n * 6 + j++] = cr(q[0][e], q[1][e], q[2][e], q[3][e], t, k); } this.uv.array.set([age, 0, age, 1], n * 4); n++; }
+    for (let i = 0; i < m - 1; i++) for (let s = 0; s < SUB + (i === m - 2 ? 1 : 0); s++) { const t = s / SUB, q = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(m - 1, i + 2)]], age = Math.min(1, (P[i].t + (P[i + 1].t - P[i].t) * t) / life); let j = 0; for (const e of ['a', 'b']) { for (const k of ['x', 'y', 'z']) this.pos.array[n * 6 + j++] = cr(q[0][e], q[1][e], q[2][e], q[3][e], t, k); } { const A = this.pos.array, o = n * 6, L = P[i].a.distanceTo(P[i].b), dx = A[o + 3] - A[o], dy = A[o + 4] - A[o + 1], dz = A[o + 5] - A[o + 2], k = L / (Math.hypot(dx, dy, dz) || 1); A[o + 3] = A[o] + dx * k; A[o + 4] = A[o + 1] + dy * k; A[o + 5] = A[o + 2] + dz * k; }   // the blade keeps its length between two pictures, so a fast cut leaves a round arc instead of a flat-sided one
+      this.uv.array.set([age, 0, age, 1], n * 4); n++; }
     this.g.setDrawRange(0, (n - 1) * 6); this.pos.needsUpdate = this.uv.needsUpdate = true; this.mesh.visible = true;
   }
 }

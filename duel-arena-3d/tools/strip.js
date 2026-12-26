@@ -13,7 +13,7 @@ window.strip = (o) => {
     while (run.length && run[0].t <= t) run.shift().f(d, d.f[0], d.f[1]);
     d.step(1 / 60); d.takeEvents(); act[0].update(1 / 60, act[1]); act[1].update(1 / 60, act[0]); if (i === 0 && t < 0.02) { act[0].update(0, act[1]); act[1].update(0, act[0]); }
     while (i < times.length && times[i] <= t + 1e-6) {
-      const c = new THREE.PerspectiveCamera(cam.fov || 30, cw / ch, 0.05, 60), a = (cam.az ?? 90) * Math.PI / 180, mx = (d.f[0].x + d.f[1].x) / 2 * (cam.follow ?? 1), mz = (d.f[0].z + d.f[1].z) / 2 * (cam.follow ?? 1), at = new THREE.Vector3(mx, cam.y ?? 0.95, mz); c.position.set(mx + Math.sin(a) * (cam.d || 5), cam.up ?? 1.3, mz + Math.cos(a) * (cam.d || 5)); c.lookAt(at);
+      const c = new THREE.PerspectiveCamera(cam.fov || 30, cw / ch, 0.05, 60), a = (cam.az ?? 90) * Math.PI / 180, mx = cam.solo ? d.f[0].x : (d.f[0].x + d.f[1].x) / 2 * (cam.follow ?? 1), mz = cam.solo ? d.f[0].z : (d.f[0].z + d.f[1].z) / 2 * (cam.follow ?? 1), at = new THREE.Vector3(mx, cam.y ?? 0.95, mz); c.position.set(mx + Math.sin(a) * (cam.d || 5), cam.up ?? 1.3, mz + Math.cos(a) * (cam.d || 5)); c.lookAt(at);
       const x = (i % cols) * cw, y = h - ch * (Math.floor(i / cols) + 1); r.setViewport(x, y, cw, ch); r.setScissor(x, y, cw, ch); s.updateMatrixWorld(true); r.render(s, c); i++;
     }
   }

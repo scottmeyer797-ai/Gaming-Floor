@@ -176,9 +176,22 @@ export class Duel {
     const spot = this.isBehind(f) ? 'back' : aim, r = SPOT_RULES[spot], sp = this.speed(f);
     const wind = f.weapon.windup * r.wind * f.tell * (chained ? 0.88 : 1) / sp;
     this.spend(f, f.weapon.cost * (1 + 0.12 * chained));
-    this.start(f, 'strike', wind + f.weapon.recover / sp, { wind, spot, aim, landed: false, result: null });
+    const cut = this.chooseCut(f, spot, chained);
+    this.start(f, 'strike', wind + f.weapon.recover / sp, { wind, spot, aim, cut, landed: false, result: null });
     f.chain = chained; f.stats.strikes++;
     this.say('windup', f, { spot, wind });
+  }
+  // Which kind of cut this is. It only changes how the strike looks, never its timing, reach or damage.
+  chooseCut(f, spot, chained) {
+    const was = f.act, low = spot === 'lthigh' || spot === 'rthigh';
+    if (spot === 'heart') return 'thrust';
+    if (f.running) return low ? 'sweep' : 'leap';
+    if (low) return 'sweep';
+    if (spot === 'head') return 'over';
+    if (chained >= 2) return 'spin';
+    if (was.name === 'dodge') return 'rise';
+    if (chained) return was.cut === 'rise' ? 'diag' : was.cut === 'flat' ? 'diag' : was.spot === spot ? 'flat' : 'rise';   // a falling cut ends low, so the next one comes up from there
+    return f.stats.strikes % 2 ? 'flat' : 'diag';
   }
   punch(f, aim) {
     const sp = this.speed(f), side = f.act.name === 'punch' ? 1 - f.act.side : 0;

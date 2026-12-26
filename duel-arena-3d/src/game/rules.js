@@ -56,8 +56,8 @@ export const RACES = {
 export const RING = 9.6;               // metres a fighter can get from the centre
 
 export const MOVE = {
-  forward: 3.3, side: 2.9, back: 2.5, sprint: 5.9, guard: 0.6,   // guard: speed kept while guarding
-  accel: 13, turn: 10, turnWindup: 4.6, turnCommitted: 0.9, turnHurt: 1.5,
+  forward: 3.3, side: 2.9, back: 2.6, sprint: 6.3, guard: 0.6,   // guard: speed kept while guarding
+  accel: 17, turn: 10, turnWindup: 4.6, turnCommitted: 0.9, turnHurt: 1.5,
 };
 
 // Decided: back away, sidestep, slide, roll. safe: [from, to] seconds in which strikes miss.
